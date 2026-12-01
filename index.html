@@ -828,7 +828,7 @@
 
     /**
      * ============================================================================
-     * 초기 친구 데이터 & 전역 상태
+     * 초기 친구 데이터 & 전역 상태 (window 전역 바인딩 포함)
      * ============================================================================
      */
     const DEFAULT_FRIENDS = [
@@ -876,6 +876,19 @@
       connStatus: "disconnected"  // 'connected' | 'reconnecting' | 'disconnected'
     };
 
+    // 인라인 onclick 핸들러에서 접근 가능하도록 window에 전역 등록
+    window.state = state;
+    window.render = render;
+
+    // 안전한 스토리지 헬퍼 (Tracking Prevention 차단 대비)
+    const memoryStorage = {};
+    function safeGetStorage(key) {
+      try { return localStorage.getItem(key); } catch (e) { return memoryStorage[key] || null; }
+    }
+    function safeSetStorage(key, val) {
+      try { localStorage.setItem(key, val); } catch (e) { memoryStorage[key] = val; }
+    }
+
     // PeerJS & MediaPipe 전역 인스턴스
     let peer = null;
     let hostConnections = {};     // 호스트가 관리하는 친구 연결 맵 { peerId: DataConnection }
@@ -891,7 +904,7 @@
      */
     function loadFriends() {
       try {
-        const saved = localStorage.getItem("fcs_friends_v1");
+        const saved = safeGetStorage("fcs_friends_v1");
         if (saved) {
           state.friends = JSON.parse(saved);
         } else {
@@ -905,7 +918,7 @@
 
     function saveFriends() {
       try {
-        localStorage.setItem("fcs_friends_v1", JSON.stringify(state.friends));
+        safeSetStorage("fcs_friends_v1", JSON.stringify(state.friends));
       } catch (e) {
         console.warn("친구 목록 저장 실패:", e);
       }
@@ -1035,7 +1048,7 @@
       });
     }
 
-    function connectToHost(codeInput) {
+    window.connectToHost = function(codeInput) {
       const code = (codeInput || state.roomCode || "").trim().toUpperCase();
       if (code.length !== 4) {
         alert("4자리 방 코드를 정확히 입력해 주세요.");
@@ -1064,7 +1077,7 @@
       } catch (e) {
         updateConnUI("disconnected", "연결 실패");
       }
-    }
+    };
 
     function connectGuestDataChannel() {
       if (!peer || peer.destroyed || !state.roomCode) return;
@@ -1077,7 +1090,7 @@
       guestConn.on("open", () => {
         updateConnUI("connected", `연결됨 (${state.roomCode})`);
         if (state.myFriendId) {
-          const savedPref = localStorage.getItem("fcs_pref_" + state.myFriendId);
+          const savedPref = safeGetStorage("fcs_pref_" + state.myFriendId);
           guestConn.send({
             type: "SELECT_ACCOUNT",
             payload: { friendId: state.myFriendId, defaultConsent: savedPref || undefined }
@@ -1104,7 +1117,6 @@
     function routeMessage(msg, senderConn) {
       const { type, payload } = msg;
 
-      // 1) 호스트가 받는 메시지
       if (state.role === "uploader") {
         if (type === "SELECT_ACCOUNT") {
           const { friendId, defaultConsent } = payload;
@@ -1129,14 +1141,13 @@
         }
       }
 
-      // 2) 친구(게스트)가 받는 메시지
       if (state.role === "friend") {
         if (type === "SYNC_FRIENDS") {
           state.friends = payload.friends || state.friends;
           state.onlineFriends = payload.onlineFriends || {};
           if (state.myFriendId) {
             const me = state.friends.find(f => f.id === state.myFriendId);
-            const localPref = localStorage.getItem("fcs_pref_" + state.myFriendId);
+            const localPref = safeGetStorage("fcs_pref_" + state.myFriendId);
             if (me && localPref && me.defaultConsent !== localPref) {
               me.defaultConsent = localPref;
             }
@@ -1178,7 +1189,6 @@
       return faceDetector;
     }
 
-    // EXIF 방향 보정 및 긴 변 1280px 리사이즈
     function normalizeImageFile(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -1203,7 +1213,6 @@
             canvas.width = w;
             canvas.height = h;
             const ctx = canvas.getContext("2d");
-            // 최신 모바일 브라우저는 createImageBitmap / img 로드 시 EXIF orientation을 자동 반영함
             ctx.drawImage(img, 0, 0, w, h);
             resolve({
               dataUrl: canvas.toDataURL("image/jpeg", CONFIG.JPEG_QUALITY),
@@ -1245,7 +1254,6 @@
       const H = sourceCanvas.height;
       const rawBoxes = [];
 
-      // 1) 전체 이미지 1차 탐지
       const fullRes = detector.detect(sourceCanvas);
       for (const d of (fullRes.detections || [])) {
         const bb = d.boundingBox;
@@ -1260,7 +1268,6 @@
         });
       }
 
-      // 2) 겹치는 2x2 타일링 (각 타일 60% 크기, 20% 오버랩)
       const tileRatio = 0.6;
       const offsets = [0, 0.4];
       const tileCanvas = document.createElement("canvas");
@@ -1293,7 +1300,6 @@
         }
       }
 
-      // 3) IoU 0.4 기준 NMS 병합
       const merged = applyNMS(rawBoxes, 0.4);
       return merged.map((item, idx) => ({
         faceId: "face_" + Date.now() + "_" + idx,
@@ -1306,7 +1312,7 @@
 
     /**
      * ============================================================================
-     * 사진 업로드 & 얼굴 박스 인터랙션 (드래그 이동 / 리사이즈 / 수동 추가)
+     * 사진 업로드 & 얼굴 박스 인터랙션
      * ============================================================================
      */
     window.handlePhotoSelect = async function(event) {
@@ -1365,7 +1371,6 @@
       const face = state.faces.find(f => f.faceId === state.selectedFaceId);
       if (!face) return;
       face.taggedId = friendId;
-      // 업로더 본인(uploader_kim)으로 태그하면 즉시 자동 동의 처리
       if (friendId === "uploader_kim") {
         face.status = "agree";
         face.auto = true;
@@ -1387,12 +1392,11 @@
       render();
     };
 
-    // 사진 위 포인터 이벤트 바인딩 (박스 이동, 모서리 리사이즈, 수동 새 박스 드래그)
     function bindPhotoInteractions() {
       const wrapper = document.getElementById("photoWrapper");
       if (!wrapper || state.step !== 2) return;
 
-      let activeAction = null; // { type: 'move'|'resize'|'draw', faceId, startX, startY, origBox }
+      let activeAction = null;
 
       const getRelPos = (clientX, clientY) => {
         const rect = wrapper.getBoundingClientRect();
@@ -1521,7 +1525,6 @@
       state.finalImageDataUrl = null;
       state.finalSent = false;
 
-      // 상태 초기화
       for (const f of state.faces) {
         if (!f.taggedId) {
           f.status = "none";
@@ -1531,7 +1534,6 @@
           f.auto = true;
         } else {
           const friendObj = state.friends.find(fr => fr.id === f.taggedId);
-          // 호스트에 저장된 친구 기본 설정이 항상 동의/거부인 경우 즉시 반영
           if (friendObj && friendObj.defaultConsent === "agree") {
             f.status = "agree";
             f.auto = true;
@@ -1547,7 +1549,6 @@
 
       const msgText = CONFIG.MESSAGE.replace("{uploader}", uploader.id);
 
-      // 태그된 친구들에게 개별 요청 전송 (원본 사진 제외, 작은 얼굴 크롭 썸네일만 포함)
       for (const f of state.faces) {
         if (!f.taggedId || f.taggedId === uploader.id) continue;
         const cropUrl = await createFaceCropThumbnail(f.box);
@@ -1561,15 +1562,12 @@
           presetDecision: f.auto ? f.status : null
         };
 
-        // 1) 시연 모드 내부 큐에 적재
         addDemoOrGuestRequest(reqPayload);
 
-        // 2) 연결된 실제 기기로 P2P 전송
         const targetPeerId = state.onlineFriends[f.taggedId];
         if (targetPeerId && hostConnections[targetPeerId]?.open) {
           sendChunked(hostConnections[targetPeerId], "CONSENT_REQUEST", reqPayload);
         } else {
-          // 전체 브로드캐스트 보조 (연결 직후 매핑 지연 대비)
           Object.values(hostConnections).forEach(conn => {
             if (conn.open) sendChunked(conn, "CONSENT_REQUEST", reqPayload);
           });
@@ -1581,7 +1579,6 @@
     };
 
     function addDemoOrGuestRequest(reqPayload) {
-      // 시연 모드용으로 호스트 메모리에도 친구별 DM 내역 보관
       if (!window._demoDMs) window._demoDMs = {};
       if (!window._demoDMs[reqPayload.targetFriendId]) window._demoDMs[reqPayload.targetFriendId] = [];
       const existing = window._demoDMs[reqPayload.targetFriendId].find(r => r.requestId === reqPayload.requestId);
@@ -1598,7 +1595,7 @@
     function handleIncomingConsentRequest(payload) {
       if (state.dmRequests.some(r => r.requestId === payload.requestId)) return;
 
-      const myPref = localStorage.getItem("fcs_pref_" + state.myFriendId) ||
+      const myPref = safeGetStorage("fcs_pref_" + state.myFriendId) ||
                      state.friends.find(f => f.id === state.myFriendId)?.defaultConsent || "ask";
 
       let status = "pending";
@@ -1682,7 +1679,6 @@
         state.remainingSec--;
         if (state.remainingSec <= 0) {
           clearInterval(state.timeoutTimerId);
-          // 시간 초과된 대기(pending) 얼굴은 거부(reject)로 자동 전환
           for (const f of state.faces) {
             if (f.taggedId && f.status === "pending") {
               f.status = "reject";
@@ -1719,7 +1715,6 @@
         const ctx = canvas.getContext("2d");
         ctx.drawImage(img, 0, 0, W, H);
 
-        // agree가 아닌 모든 얼굴(reject, pending, none)에 픽셀화 모자이크 적용
         for (const face of state.faces) {
           if (face.status === "agree") continue;
 
@@ -1750,7 +1745,6 @@
         state.finalImageDataUrl = finalUrl;
         state.finalSent = true;
 
-        // 태그된 모든 친구들에게 최종 사진 P2P 전송
         const taggedIds = [...new Set(state.faces.map(f => f.taggedId).filter(id => id && id !== "uploader_kim"))];
         if (taggedIds.length > 0) {
           Object.values(hostConnections).forEach(conn => {
@@ -1758,7 +1752,6 @@
               sendChunked(conn, "FINAL_PHOTO", { targetFriendIds: taggedIds, imageUrl: finalUrl });
             }
           });
-          // 시연 모드용 저장소에도 전달
           if (!window._demoFinals) window._demoFinals = {};
           taggedIds.forEach(fid => {
             if (!window._demoFinals[fid]) window._demoFinals[fid] = [];
@@ -1798,7 +1791,7 @@
 
     window.selectGuestAccount = function(friendId) {
       state.myFriendId = friendId;
-      const savedPref = localStorage.getItem("fcs_pref_" + friendId);
+      const savedPref = safeGetStorage("fcs_pref_" + friendId);
       if (savedPref) {
         const f = state.friends.find(x => x.id === friendId);
         if (f) f.defaultConsent = savedPref;
@@ -1813,7 +1806,7 @@
     };
 
     window.setFriendConsentPref = function(friendId, pref, isDemo = false) {
-      localStorage.setItem("fcs_pref_" + friendId, pref);
+      safeSetStorage("fcs_pref_" + friendId, pref);
       const f = state.friends.find(x => x.id === friendId);
       if (f) f.defaultConsent = pref;
 
@@ -1825,6 +1818,22 @@
           payload: { friendId, defaultConsent: pref }
         });
       }
+      render();
+    };
+
+    window.switchUploaderTab = function(tabName) {
+      state.uploaderTab = tabName;
+      render();
+    };
+
+    window.switchFriendTab = function(tabName) {
+      state.friendTab = tabName;
+      if (tabName === "dm") state.unreadCount = 0;
+      render();
+    };
+
+    window.resetGuestAccount = function() {
+      state.myFriendId = null;
       render();
     };
 
@@ -1975,7 +1984,6 @@
         </div>
       `;
 
-      // 단계 1: 사진 선택 & QR 코드 방 안내
       if (state.step === 1) {
         bodyHTML += `
           <div class="room-card">
@@ -2024,7 +2032,6 @@
         `;
       }
 
-      // 단계 2: 사람 태그하기 (얼굴 박스 + 인스타 계정 검색창 + 수동 추가)
       if (state.step === 2) {
         const alreadyTagged = new Set(state.faces.map(f => f.taggedId).filter(Boolean));
         const filteredFriends = state.friends.filter(f =>
@@ -2092,7 +2099,6 @@
         `;
       }
 
-      // 단계 3: 공유 (문구 입력 + 태그된 목록 + 동의 요청 보내기)
       if (state.step === 3) {
         const taggedFaces = state.faces.filter(f => f.taggedId);
         const untaggedCount = state.faces.length - taggedFaces.length;
@@ -2147,7 +2153,6 @@
         `;
       }
 
-      // 단계 4: 게시 상태 & 실시간 응답 현황 & 최종 사진 생성
       if (state.step === 4) {
         const pendingCount = state.faces.filter(f => f.taggedId && f.status === "pending").length;
         const allResponded = pendingCount === 0;
@@ -2254,7 +2259,6 @@
     function renderFriendScreen(isDemo = false) {
       const currentFriendId = isDemo ? state.demoViewAs : state.myFriendId;
 
-      // 1) 계정 선택 전 화면 (실제 친구 기기에서 접속 시)
       if (!isDemo && !currentFriendId) {
         return `
           <div class="topbar">
@@ -2296,12 +2300,11 @@
 
       const me = state.friends.find(f => f.id === currentFriendId) || { id: currentFriendId, name: currentFriendId, emoji: "👤", defaultConsent: "ask" };
       const uploader = getUploaderAccount();
-      const myPref = localStorage.getItem("fcs_pref_" + me.id) || me.defaultConsent || "ask";
+      const myPref = safeGetStorage("fcs_pref_" + me.id) || me.defaultConsent || "ask";
 
       const requests = isDemo ? (window._demoDMs?.[me.id] || []) : state.dmRequests;
       const finals = isDemo ? (window._demoFinals?.[me.id] || []) : state.dmFinalPhotos;
 
-      // 친구 설정 탭 (실제 친구 모드에서 하단 탭 전환 시)
       if (!isDemo && state.friendTab === "settings") {
         return `
           <div class="topbar">
@@ -2327,14 +2330,13 @@
               <button class="segment-btn ${myPref === "reject" ? "active" : ""}" onclick="setFriendConsentPref('${me.id}', 'reject', false)">항상 거부</button>
             </div>
 
-            <button class="btn-secondary" style="width:100%; margin-top:20px;" onclick="state.myFriendId=null; render();">
+            <button class="btn-secondary" style="width:100%; margin-top:20px;" onclick="resetGuestAccount()">
               다른 계정으로 전환
             </button>
           </div>
         `;
       }
 
-      // DM 대화방 화면
       return `
         <div class="topbar">
           <div style="display:flex; align-items:center; gap:8px;">
@@ -2349,7 +2351,6 @@
           <span style="font-size:11px; color:var(--sub-text);">DM</span>
         </div>
 
-        <!-- 빠른 3단 자동 응답 토글 바 -->
         <div style="padding:8px 14px; border-bottom:1px solid var(--border); background:var(--sub-bg);">
           <div style="font-size:11px; font-weight:600; color:var(--sub-text);">자동 응답 설정 (즉시 반영)</div>
           <div class="segment-control">
@@ -2416,11 +2417,11 @@
       if (state.role === "uploader" && (!state.demoMode || state.demoViewAs === "uploader")) {
         nav.style.display = "flex";
         nav.innerHTML = `
-          <button class="nav-item ${state.uploaderTab === "post" ? "active" : ""}" onclick="state.uploaderTab='post'; render();">
+          <button class="nav-item ${state.uploaderTab === "post" ? "active" : ""}" onclick="switchUploaderTab('post')">
             ${svgIcon("post")}
             <span>새 게시물</span>
           </button>
-          <button class="nav-item ${state.uploaderTab === "friends" ? "active" : ""}" onclick="state.uploaderTab='friends'; render();">
+          <button class="nav-item ${state.uploaderTab === "friends" ? "active" : ""}" onclick="switchUploaderTab('friends')">
             ${svgIcon("users")}
             <span>친구 관리</span>
           </button>
@@ -2428,12 +2429,12 @@
       } else if (state.role === "friend" && state.myFriendId) {
         nav.style.display = "flex";
         nav.innerHTML = `
-          <button class="nav-item ${state.friendTab === "dm" ? "active" : ""}" onclick="state.friendTab='dm'; state.unreadCount=0; render();">
+          <button class="nav-item ${state.friendTab === "dm" ? "active" : ""}" onclick="switchFriendTab('dm')">
             ${svgIcon("dm")}
             <span>DM</span>
             ${state.unreadCount > 0 ? `<span class="badge-red">${state.unreadCount}</span>` : ""}
           </button>
-          <button class="nav-item ${state.friendTab === "settings" ? "active" : ""}" onclick="state.friendTab='settings'; render();">
+          <button class="nav-item ${state.friendTab === "settings" ? "active" : ""}" onclick="switchFriendTab('settings')">
             ${svgIcon("user")}
             <span>설정</span>
           </button>
@@ -2467,12 +2468,10 @@
     };
 
     function render() {
-      // 시연 모드 토글은 업로더 화면에서만 표시
       const demoToggleWrap = document.getElementById("demoToggleWrap");
       demoToggleWrap.style.display = state.role === "uploader" ? "inline-flex" : "none";
       document.getElementById("demoSwitch").className = "switch" + (state.demoMode ? " on" : "");
 
-      // 시연 모드 상단 계정 전환 바
       const demoBar = document.getElementById("demoAccountBar");
       if (state.role === "uploader" && state.demoMode) {
         demoBar.style.display = "flex";
@@ -2506,7 +2505,6 @@
 
       renderBottomNav();
 
-      // QR 코드 렌더링 (단계 1일 때)
       const qrEl = document.getElementById("qrcode");
       if (qrEl && state.roomCode) {
         qrEl.innerHTML = "";
