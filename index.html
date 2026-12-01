@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>얼굴 공개 동의 시스템</title>
-  <!-- 외부 라이브러리 CDN (PeerJS, qrcodejs, MediaPipe Tasks Vision은 ES Module로 로드) -->
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <style>
@@ -51,7 +50,6 @@
       overflow-x: hidden;
     }
 
-    /* 상단 헤더 */
     .topbar {
       height: 48px;
       padding: 0 14px;
@@ -96,7 +94,6 @@
       color: var(--text);
     }
 
-    /* 시연 모드 및 연결 상태 바 */
     .status-strip {
       background: var(--sub-bg);
       border-bottom: 1px solid var(--border);
@@ -126,7 +123,6 @@
     .dot.warn { background: var(--orange); }
     .dot.offline { background: var(--red); }
 
-    /* 토글 스위치 */
     .switch-wrap {
       display: inline-flex;
       align-items: center;
@@ -156,7 +152,6 @@
     .switch.on { background: var(--blue); }
     .switch.on::after { left: 18px; }
 
-    /* 시연 모드 전환 바 */
     .demo-bar {
       background: #eef7ff;
       border-bottom: 1px solid #cce4ff;
@@ -185,7 +180,6 @@
       border-color: var(--blue);
     }
 
-    /* 메인 컨텐츠 */
     .content {
       flex: 1;
       display: flex;
@@ -193,7 +187,6 @@
       padding-bottom: 64px;
     }
 
-    /* 방 초대 / 연결 카드 */
     .room-card {
       margin: 12px;
       padding: 12px;
@@ -235,7 +228,6 @@
       height: 100% !important;
     }
 
-    /* 정사각형 사진 스테이지 */
     .stage-container {
       width: 100%;
       aspect-ratio: 1 / 1;
@@ -265,7 +257,6 @@
       pointer-events: none;
     }
 
-    /* 얼굴 박스 & 인스타 태그 라벨 */
     .face-box {
       position: absolute;
       border: 2px solid #ffffff;
@@ -309,7 +300,6 @@
       z-index: 10;
     }
 
-    /* 인스타 검은 반투명 태그 말풍선 */
     .insta-tag-bubble {
       position: absolute;
       top: calc(100% + 6px);
@@ -343,7 +333,6 @@
       border-bottom-color: rgba(0, 149, 246, 0.9);
     }
 
-    /* 로딩 오버레이 */
     .loading-overlay {
       position: absolute;
       inset: 0;
@@ -367,7 +356,6 @@
     }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* 버튼 & 폼 요소 */
     .btn-primary {
       background: var(--blue);
       color: #fff;
@@ -386,6 +374,21 @@
     .btn-primary:disabled {
       background: #b2dffc;
       cursor: not-allowed;
+    }
+    .btn-insta-app {
+      background: var(--insta-grad);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
     }
     .btn-secondary {
       background: #efefef;
@@ -410,7 +413,6 @@
       padding: 14px;
     }
 
-    /* 아바타 (인스타 그라데이션 테두리) */
     .avatar-ring {
       width: 40px;
       height: 40px;
@@ -434,7 +436,6 @@
       border: 2px solid #fff;
     }
 
-    /* 계정 검색 모달/시트 */
     .tag-picker {
       margin: 10px 14px;
       border: 1px solid var(--border);
@@ -455,9 +456,10 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 9px 12px;
+      padding: 10px 12px;
       border-bottom: 1px solid #f4f4f4;
       cursor: pointer;
+      gap: 8px;
     }
     .friend-row:last-child { border-bottom: none; }
     .friend-row.disabled {
@@ -481,7 +483,6 @@
       color: var(--sub-text);
     }
 
-    /* 상태 칩 */
     .chip {
       padding: 4px 9px;
       border-radius: 12px;
@@ -496,7 +497,6 @@
     .chip.reject { background: #f8d7da; color: #721c24; }
     .chip.none { background: #e2e3e5; color: #383d41; }
 
-    /* 공유 단계 캡션 박스 */
     .share-header {
       display: flex;
       gap: 12px;
@@ -521,20 +521,24 @@
       min-height: 64px;
     }
 
-    /* 친구 화면 DM UI */
+    /* DM 대화 UI */
     .dm-thread {
       flex: 1;
       padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 12px;
       overflow-y: auto;
     }
     .dm-msg-group {
       display: flex;
       align-items: flex-end;
       gap: 8px;
-      max-width: 88%;
+      max-width: 85%;
+    }
+    .dm-msg-group.mine {
+      align-self: flex-end;
+      flex-direction: row-reverse;
     }
     .dm-bubble {
       background: #efefef;
@@ -544,6 +548,12 @@
       border-bottom-left-radius: 4px;
       font-size: 14px;
       line-height: 1.45;
+    }
+    .dm-msg-group.mine .dm-bubble {
+      background: var(--blue);
+      color: #fff;
+      border-bottom-left-radius: 18px;
+      border-bottom-right-radius: 4px;
     }
     .dm-actions {
       display: flex;
@@ -578,7 +588,7 @@
       border-radius: 10px;
       object-fit: cover;
       margin-top: 8px;
-      border: 1px solid var(--border);
+      border: 1px solid rgba(255,255,255,0.3);
       display: block;
     }
     .dm-final-img {
@@ -588,11 +598,25 @@
       border: 1px solid var(--border);
       display: block;
     }
+    .dm-input-bar {
+      display: flex;
+      gap: 8px;
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .dm-text-input {
+      flex: 1;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 8px 14px;
+      font-size: 14px;
+      outline: none;
+    }
 
-    /* 슬라이드 알림 배너 */
     .toast-banner {
       position: fixed;
-      top: -80px;
+      top: -90px;
       left: 50%;
       transform: translateX(-50%);
       width: calc(100% - 24px);
@@ -614,7 +638,6 @@
       top: 12px;
     }
 
-    /* 3단 세그먼트 토글 (항상 동의/거부) */
     .segment-control {
       display: flex;
       background: #efefef;
@@ -639,7 +662,6 @@
       box-shadow: 0 1px 3px rgba(0,0,0,0.12);
     }
 
-    /* 하단 탭 바 */
     .bottom-nav {
       position: fixed;
       bottom: 0;
@@ -664,7 +686,7 @@
       color: var(--sub-text);
       cursor: pointer;
       position: relative;
-      padding: 4px 16px;
+      padding: 4px 14px;
     }
     .nav-item.active {
       color: var(--text);
@@ -673,7 +695,7 @@
     .badge-red {
       position: absolute;
       top: 0;
-      right: 10px;
+      right: 8px;
       background: var(--red);
       color: #fff;
       font-size: 10px;
@@ -687,7 +709,6 @@
       padding: 0 4px;
     }
 
-    /* 안내 문구 */
     .privacy-footer {
       text-align: center;
       font-size: 11px;
@@ -716,7 +737,6 @@
       font-weight: 600;
     }
 
-    /* 모달 */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -747,13 +767,11 @@
 </head>
 <body>
   <div id="app">
-    <!-- 슬라이드 알림 배너 -->
     <div id="toastBanner" class="toast-banner">
       <span id="toastText">새 알림이 도착했습니다.</span>
       <span style="font-size:11px; opacity:0.8;">확인</span>
     </div>
 
-    <!-- 상단 연결 상태 및 시연 모드 바 -->
     <div class="status-strip">
       <div class="conn-badge">
         <span id="connDot" class="dot"></span>
@@ -765,27 +783,22 @@
       </div>
     </div>
 
-    <!-- 시연 모드 계정 전환 바 -->
     <div id="demoAccountBar" class="demo-bar" style="display:none;"></div>
 
-    <!-- 동적 메인 뷰 컨테이너 -->
     <div id="mainView" class="content"></div>
 
-    <!-- 개인정보 보호 고정 문구 -->
     <div class="privacy-footer">
       얼굴 인식은 위치만 찾으며 누구인지 판별하지 않습니다
     </div>
 
-    <!-- 하단 내비게이션 -->
     <nav id="bottomNav" class="bottom-nav"></nav>
   </div>
 
-  <!-- 친구 추가/수정 모달 -->
   <div id="friendModal" class="modal-backdrop" style="display:none;">
     <div class="modal-box">
       <h3 id="friendModalTitle" style="font-size:16px; margin-bottom:12px;">친구 추가</h3>
-      <label style="font-size:12px; font-weight:600;">아이디 (@ 제외)</label>
-      <input id="fmId" class="input-field" placeholder="예: minsu" />
+      <label style="font-size:12px; font-weight:600;">실제 인스타그램 아이디 (@ 제외)</label>
+      <input id="fmId" class="input-field" placeholder="예: minsu_real" />
       <label style="font-size:12px; font-weight:600;">표시 이름</label>
       <input id="fmName" class="input-field" placeholder="예: 김민수" />
       <label style="font-size:12px; font-weight:600;">아바타 이모지</label>
@@ -808,29 +821,24 @@
 
     /**
      * ============================================================================
-     * [CONFIG] 시스템 주요 설정 상수 (발표 및 환경에 맞게 손쉽게 수정 가능)
+     * [CONFIG] 시스템 주요 설정 상수
      * ============================================================================
      */
     const CONFIG = {
-      // 친구에게 전송되는 DM 요청 메시지 템플릿 ({uploader}가 업로더 아이디로 치환됨)
+      // 친구에게 전송되는 DM 요청 메시지 템플릿
       MESSAGE: "📸 @{uploader}님이 올린 사진에 회원님 얼굴이 있어요. 공개할까요?",
-      // 동의 응답 제한 시간(초). 시간 초과 시 자동 '거부' 처리 (0으로 설정 시 무제한)
-      TIMEOUT_SEC: 30,
+      // 동의 응답 제한 시간(초) -> 86400초 = 24시간(1일)
+      TIMEOUT_SEC: 86400,
       // 업로드 이미지 긴 변 최대 픽셀 크기 및 JPEG 압축 품질
       MAX_IMAGE_SIZE: 1280,
       JPEG_QUALITY: 0.85,
-      // 모자이크 블록 강도 (얼굴 너비의 1 / MOSAIC_DIVISOR 크기, 최소 10px)
+      // 모자이크 블록 강도 (얼굴 너비의 1/8 크기, 최소 10px)
       MOSAIC_DIVISOR: 8,
       MOSAIC_MIN_PX: 10,
-      // P2P 대용량 데이터(최종 사진 등) 분할 전송 청크 크기 (16KB)
+      // P2P 대용량 데이터 분할 전송 청크 크기 (16KB)
       CHUNK_SIZE: 16384
     };
 
-    /**
-     * ============================================================================
-     * 초기 친구 데이터 & 전역 상태 (window 전역 바인딩 포함)
-     * ============================================================================
-     */
     const DEFAULT_FRIENDS = [
       { id: "uploader_kim", name: "김업로더 (나)", emoji: "🧑🏻‍💻", color: "#e3f2fd", defaultConsent: "ask" },
       { id: "minsu", name: "박민수", emoji: "😎", color: "#fce4ec", defaultConsent: "ask" },
@@ -842,14 +850,17 @@
     const urlParams = new URLSearchParams(window.location.search);
     const initialRole = urlParams.get("role") === "friend" ? "friend" : "uploader";
     const initialRoom = (urlParams.get("room") || "").toUpperCase();
+    const initialUser = urlParams.get("user") || null;
 
     const state = {
       role: initialRole,          // 'uploader' | 'friend'
       roomCode: initialRoom,
-      demoMode: false,            // 시연 모드 ON/OFF
-      demoViewAs: "uploader",     // 시연 모드일 때 현재 보고 있는 시점 ('uploader' 또는 친구 id)
-      uploaderTab: "post",        // 'post' | 'friends'
-      step: 1,                    // 1:사진선택, 2:사람태그, 3:공유작성, 4:게시상태/최종
+      demoMode: false,
+      demoViewAs: "uploader",
+      uploaderTab: "post",        // 'post' | 'dm' | 'friends'
+      uploaderDmPartner: null,
+      uploaderUnread: 0,
+      step: 1,
       caption: "오늘 찍은 사진!",
       imageDataUrl: null,
       imageWidth: 0,
@@ -857,30 +868,27 @@
       detecting: false,
       detectMsg: "",
       manualDrawMode: false,
-      faces: [],                  // { faceId, box:{x,y,w,h}, taggedId, status:"pending"|"agree"|"reject"|"none", auto:boolean }
+      faces: [],
       selectedFaceId: null,
       tagSearchQuery: "",
       friends: [],
-      onlineFriends: {},          // { friendId: peerId }
+      onlineFriends: {},
       finalImageDataUrl: null,
       finalSent: false,
       timeoutTimerId: null,
       remainingSec: CONFIG.TIMEOUT_SEC,
+      threads: {},
 
-      // 친구(게스트) 전용 상태
-      friendTab: "dm",            // 'dm' | 'settings'
-      myFriendId: null,
-      dmRequests: [],             // { requestId, uploaderId, faceId, message, cropUrl, status, auto, timestamp }
-      dmFinalPhotos: [],          // { imageUrl, timestamp }
+      // 친구(게스트) 전용 상태 (링크에 ?user=아이디가 있으면 자동 로그인)
+      friendTab: "dm",
+      myFriendId: initialUser,
       unreadCount: 0,
-      connStatus: "disconnected"  // 'connected' | 'reconnecting' | 'disconnected'
+      connStatus: "disconnected"
     };
 
-    // 인라인 onclick 핸들러에서 접근 가능하도록 window에 전역 등록
     window.state = state;
     window.render = render;
 
-    // 안전한 스토리지 헬퍼 (Tracking Prevention 차단 대비)
     const memoryStorage = {};
     function safeGetStorage(key) {
       try { return localStorage.getItem(key); } catch (e) { return memoryStorage[key] || null; }
@@ -889,17 +897,78 @@
       try { localStorage.setItem(key, val); } catch (e) { memoryStorage[key] = val; }
     }
 
-    // PeerJS & MediaPipe 전역 인스턴스
     let peer = null;
-    let hostConnections = {};     // 호스트가 관리하는 친구 연결 맵 { peerId: DataConnection }
-    let guestConn = null;         // 친구가 호스트와 맺은 연결
-    let incomingChunks = {};      // 청크 수신 버퍼
+    let hostConnections = {};
+    let guestConn = null;
+    let incomingChunks = {};
     let faceDetector = null;
     let editingFriendIndex = -1;
 
+    function getThread(friendId) {
+      if (!state.threads[friendId]) state.threads[friendId] = [];
+      return state.threads[friendId];
+    }
+
+    function formatRemainingTime(sec) {
+      if (sec >= 3600) {
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        return `${h}시간 ${m}분`;
+      }
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}분 ${s}초`;
+    }
+
     /**
      * ============================================================================
-     * 초기화 및 로컬스토리지 관리
+     * 실제 인스타그램 앱 실행 + 메시지/동의 링크 클립보드 자동 복사
+     * ============================================================================
+     */
+    window.openRealInstagramDM = async function(targetFriendId) {
+      const uploader = getUploaderAccount();
+      const baseUrl = window.location.origin + window.location.pathname;
+      // 친구가 인스타 DM에서 이 링크를 누르면 방 코드 + 본인 계정으로 바로 접속됨
+      const consentLink = `${baseUrl}?role=friend&room=${state.roomCode}&user=${encodeURIComponent(targetFriendId)}`;
+      const msgBody = CONFIG.MESSAGE.replace("{uploader}", uploader.id);
+      const fullClipboardText = `${msgBody}\n👉 동의하기: ${consentLink}`;
+
+      // 1) 클립보드에 요청 메시지 + 전용 링크 자동 복사
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(fullClipboardText);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.value = fullClipboardText;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+        }
+        showToast("📋 요청 문구와 링크 복사 완료! 인스타 앱에서 붙여넣기 하세요.");
+      } catch (e) {
+        showToast("인스타그램 앱으로 이동합니다.");
+      }
+
+      // 2) 실제 인스타그램 앱 실행 (모바일은 앱 딥링크, PC/미설치 시 웹 인스타 프로필로 연결)
+      const cleanId = targetFriendId.replace(/^@/, "");
+      const instaWebUrl = `https://www.instagram.com/${cleanId}/`;
+      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+      if (isMobile) {
+        // 인스타 앱 스킴 시도 후 앱이 열리지 않으면 웹 프로필 URL로 폴백
+        window.location.href = `instagram://user?username=${cleanId}`;
+        setTimeout(() => {
+          window.open(instaWebUrl, "_blank");
+        }, 900);
+      } else {
+        window.open(instaWebUrl, "_blank");
+      }
+    };
+
+    /**
+     * ============================================================================
+     * 초기화 및 친구 목록 관리
      * ============================================================================
      */
     function loadFriends() {
@@ -919,9 +988,7 @@
     function saveFriends() {
       try {
         safeSetStorage("fcs_friends_v1", JSON.stringify(state.friends));
-      } catch (e) {
-        console.warn("친구 목록 저장 실패:", e);
-      }
+      } catch (e) {}
     }
 
     function getUploaderAccount() {
@@ -933,7 +1000,7 @@
       const text = document.getElementById("toastText");
       text.textContent = msg;
       banner.classList.add("show");
-      setTimeout(() => banner.classList.remove("show"), 3200);
+      setTimeout(() => banner.classList.remove("show"), 3600);
     }
 
     function updateConnUI(status, text) {
@@ -946,7 +1013,7 @@
 
     /**
      * ============================================================================
-     * PeerJS 실시간 P2P 통신 (청크 분할 및 자동 재연결 포함)
+     * PeerJS 실시간 P2P 통신
      * ============================================================================
      */
     function generateRoomCode() {
@@ -986,9 +1053,7 @@
             const fullObj = JSON.parse(incomingChunks[msgId].parts.join(""));
             delete incomingChunks[msgId];
             routeMessage({ type: targetType, payload: fullObj }, senderConn);
-          } catch (e) {
-            console.error("청크 조립 오류:", e);
-          }
+          } catch (e) {}
         }
         return;
       }
@@ -1026,7 +1091,6 @@
           setTimeout(() => { if (peer && !peer.destroyed) peer.reconnect(); }, 2000);
         });
         peer.on("error", (err) => {
-          console.error("Host Peer Error:", err);
           if (err.type === "unavailable-id") {
             state.roomCode = generateRoomCode();
             peer.destroy();
@@ -1069,8 +1133,7 @@
           updateConnUI("reconnecting", "재연결 중...");
           setTimeout(() => { if (peer && !peer.destroyed) peer.reconnect(); }, 2000);
         });
-        peer.on("error", (err) => {
-          console.error("Guest Peer Error:", err);
+        peer.on("error", () => {
           updateConnUI("reconnecting", "재연결 중...");
           setTimeout(() => connectGuestDataChannel(), 2500);
         });
@@ -1112,7 +1175,7 @@
     }
 
     /**
-     * 메시지 라우터 ({ type, payload } 규격)
+     * 메시지 라우터
      */
     function routeMessage(msg, senderConn) {
       const { type, payload } = msg;
@@ -1126,6 +1189,11 @@
             if (f) { f.defaultConsent = defaultConsent; saveFriends(); }
           }
           broadcastFriendsList();
+
+          const existingThread = getThread(friendId);
+          if (existingThread.length > 0 && senderConn.open) {
+            sendChunked(senderConn, "SYNC_THREAD", { targetFriendId: friendId, items: existingThread });
+          }
           render();
         } else if (type === "UPDATE_PREF") {
           const { friendId, defaultConsent } = payload;
@@ -1137,7 +1205,38 @@
             render();
           }
         } else if (type === "CONSENT_RESPONSE") {
-          applyConsentDecision(payload.faceId, payload.decision, !!payload.auto);
+          const { friendId, requestId, faceId, decision, auto } = payload;
+          if (friendId) {
+            const thread = getThread(friendId);
+            const reqItem = thread.find(x => x.requestId === requestId);
+            if (reqItem) {
+              reqItem.status = decision;
+              reqItem.auto = !!auto;
+            }
+            thread.push({
+              kind: "text",
+              from: "friend",
+              text: decision === "agree"
+                ? (auto ? "⚡ 설정에 따라 자동으로 공개 동의했습니다." : "✅ 사진 공개에 동의합니다!")
+                : (auto ? "⚡ 설정에 따라 자동으로 공개 거부했습니다." : "🚫 사진 공개를 거부합니다."),
+              timestamp: Date.now()
+            });
+            if (state.uploaderTab !== "dm" || state.uploaderDmPartner !== friendId) {
+              state.uploaderUnread++;
+              showToast(`💬 @${friendId}님이 동의 응답을 보냈습니다.`);
+            }
+          }
+          applyConsentDecision(faceId, decision, !!auto);
+        } else if (type === "DIRECT_CHAT") {
+          const { friendId, text } = payload;
+          if (friendId && text) {
+            getThread(friendId).push({ kind: "text", from: "friend", text, timestamp: Date.now() });
+            if (state.uploaderTab !== "dm" || state.uploaderDmPartner !== friendId) {
+              state.uploaderUnread++;
+              showToast(`💬 @${friendId}: ${text}`);
+            }
+            render();
+          }
         }
       }
 
@@ -1153,13 +1252,30 @@
             }
           }
           render();
+        } else if (type === "SYNC_THREAD") {
+          if (payload.targetFriendId === state.myFriendId && Array.isArray(payload.items)) {
+            state.threads[state.myFriendId] = payload.items;
+            payload.items.forEach(item => {
+              if (item.kind === "request" && item.status === "pending") {
+                checkAutoConsentForGuest(item);
+              }
+            });
+            render();
+          }
         } else if (type === "CONSENT_REQUEST") {
           if (payload.targetFriendId === state.myFriendId) {
             handleIncomingConsentRequest(payload);
           }
+        } else if (type === "DIRECT_CHAT") {
+          if (payload.targetFriendId === state.myFriendId) {
+            getThread(state.myFriendId).push({ kind: "text", from: "uploader", text: payload.text, timestamp: Date.now() });
+            state.unreadCount++;
+            showToast(`💬 @${payload.uploaderId}: ${payload.text}`);
+            render();
+          }
         } else if (type === "FINAL_PHOTO") {
           if (payload.targetFriendIds && payload.targetFriendIds.includes(state.myFriendId)) {
-            state.dmFinalPhotos.unshift({ imageUrl: payload.imageUrl, timestamp: Date.now() });
+            getThread(state.myFriendId).push({ kind: "final", from: "uploader", imageUrl: payload.imageUrl, timestamp: Date.now() });
             state.unreadCount++;
             showToast("📩 최종 사진이 도착했어요!");
             render();
@@ -1170,7 +1286,7 @@
 
     /**
      * ============================================================================
-     * MediaPipe FaceDetector (전체 + 2x2 타일링 + NMS + EXIF 보정)
+     * MediaPipe FaceDetector (전체 + 2x2 타일링 + NMS)
      * ============================================================================
      */
     async function initFaceDetector() {
@@ -1339,7 +1455,6 @@
           state.detectMsg = "얼굴을 찾지 못했어요. 직접 지정해 주세요";
         }
       } catch (err) {
-        console.error(err);
         state.detectMsg = "얼굴 인식 중 오류가 발생했어요: " + err.message;
       } finally {
         state.detecting = false;
@@ -1495,7 +1610,7 @@
 
     /**
      * ============================================================================
-     * 동의 요청 발송, 응답 처리 및 타임아웃
+     * 동의 요청 발송, 직접 DM 발송, 응답 처리
      * ============================================================================
      */
     function createFaceCropThumbnail(box) {
@@ -1552,62 +1667,121 @@
       for (const f of state.faces) {
         if (!f.taggedId || f.taggedId === uploader.id) continue;
         const cropUrl = await createFaceCropThumbnail(f.box);
-        const reqPayload = {
+        const reqItem = {
+          kind: "request",
+          from: "uploader",
           requestId: "req_" + f.faceId,
           targetFriendId: f.taggedId,
           uploaderId: uploader.id,
           faceId: f.faceId,
           message: msgText,
           cropUrl,
-          presetDecision: f.auto ? f.status : null
+          status: f.auto ? f.status : "pending",
+          auto: !!f.auto,
+          timestamp: Date.now()
         };
 
-        addDemoOrGuestRequest(reqPayload);
+        getThread(f.taggedId).push(reqItem);
 
         const targetPeerId = state.onlineFriends[f.taggedId];
         if (targetPeerId && hostConnections[targetPeerId]?.open) {
-          sendChunked(hostConnections[targetPeerId], "CONSENT_REQUEST", reqPayload);
+          sendChunked(hostConnections[targetPeerId], "CONSENT_REQUEST", reqItem);
         } else {
           Object.values(hostConnections).forEach(conn => {
-            if (conn.open) sendChunked(conn, "CONSENT_REQUEST", reqPayload);
+            if (conn.open) sendChunked(conn, "CONSENT_REQUEST", reqItem);
           });
         }
       }
 
+      showToast("📨 동의 요청을 준비했습니다. 친구별 '인스타 앱 DM' 버튼으로 바로 보낼 수 있어요!");
       startConsentTimer();
       render();
     };
 
-    function addDemoOrGuestRequest(reqPayload) {
-      if (!window._demoDMs) window._demoDMs = {};
-      if (!window._demoDMs[reqPayload.targetFriendId]) window._demoDMs[reqPayload.targetFriendId] = [];
-      const existing = window._demoDMs[reqPayload.targetFriendId].find(r => r.requestId === reqPayload.requestId);
-      if (!existing) {
-        window._demoDMs[reqPayload.targetFriendId].unshift({
-          ...reqPayload,
-          status: reqPayload.presetDecision || "pending",
-          auto: !!reqPayload.presetDecision,
-          timestamp: Date.now()
-        });
+    window.sendDirectMessage = function(targetFriendId, isFromUploader = true) {
+      const input = document.getElementById("dmChatInput");
+      if (!input) return;
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+
+      if (isFromUploader) {
+        const uploader = getUploaderAccount();
+        getThread(targetFriendId).push({ kind: "text", from: "uploader", text, timestamp: Date.now() });
+
+        const targetPeerId = state.onlineFriends[targetFriendId];
+        if (targetPeerId && hostConnections[targetPeerId]?.open) {
+          hostConnections[targetPeerId].send({
+            type: "DIRECT_CHAT",
+            payload: { targetFriendId, uploaderId: uploader.id, text }
+          });
+        } else {
+          Object.values(hostConnections).forEach(conn => {
+            if (conn.open) {
+              conn.send({ type: "DIRECT_CHAT", payload: { targetFriendId, uploaderId: uploader.id, text } });
+            }
+          });
+        }
+      } else {
+        const myId = state.demoMode ? state.demoViewAs : state.myFriendId;
+        getThread(myId).push({ kind: "text", from: "friend", text, timestamp: Date.now() });
+        if (!state.demoMode && guestConn && guestConn.open) {
+          guestConn.send({ type: "DIRECT_CHAT", payload: { friendId: myId, text } });
+        }
+      }
+      render();
+    };
+
+    function checkAutoConsentForGuest(reqItem) {
+      const myPref = safeGetStorage("fcs_pref_" + state.myFriendId) ||
+                     state.friends.find(f => f.id === state.myFriendId)?.defaultConsent || "ask";
+      if (myPref === "agree" || myPref === "reject") {
+        reqItem.status = myPref;
+        reqItem.auto = true;
+        if (guestConn && guestConn.open) {
+          guestConn.send({
+            type: "CONSENT_RESPONSE",
+            payload: {
+              friendId: state.myFriendId,
+              requestId: reqItem.requestId,
+              faceId: reqItem.faceId,
+              decision: myPref,
+              auto: true
+            }
+          });
+        }
       }
     }
 
     function handleIncomingConsentRequest(payload) {
-      if (state.dmRequests.some(r => r.requestId === payload.requestId)) return;
+      const thread = getThread(state.myFriendId);
+      if (thread.some(r => r.requestId === payload.requestId)) return;
 
       const myPref = safeGetStorage("fcs_pref_" + state.myFriendId) ||
                      state.friends.find(f => f.id === state.myFriendId)?.defaultConsent || "ask";
 
-      let status = "pending";
-      let auto = false;
+      const item = {
+        ...payload,
+        kind: "request",
+        from: "uploader",
+        status: "pending",
+        auto: false,
+        timestamp: Date.now()
+      };
 
       if (myPref === "agree" || myPref === "reject") {
-        status = myPref;
-        auto = true;
+        item.status = myPref;
+        item.auto = true;
         if (guestConn && guestConn.open) {
           guestConn.send({
             type: "CONSENT_RESPONSE",
-            payload: { requestId: payload.requestId, faceId: payload.faceId, decision: status, auto: true }
+            payload: {
+              friendId: state.myFriendId,
+              requestId: payload.requestId,
+              faceId: payload.faceId,
+              decision: myPref,
+              auto: true
+            }
           });
         }
       } else {
@@ -1615,36 +1789,34 @@
         showToast(`📸 @${payload.uploaderId}님의 동의 요청이 도착했어요!`);
       }
 
-      state.dmRequests.unshift({
-        ...payload,
-        status,
-        auto,
-        timestamp: Date.now()
-      });
+      thread.push(item);
       render();
     }
 
     window.respondToConsent = function(requestId, faceId, decision, isDemo = false) {
-      if (isDemo) {
-        const list = window._demoDMs?.[state.demoViewAs] || [];
-        const item = list.find(r => r.requestId === requestId);
-        if (item) {
-          item.status = decision;
-          item.auto = false;
-        }
-        applyConsentDecision(faceId, decision, false);
-        return;
-      }
-
-      const req = state.dmRequests.find(r => r.requestId === requestId);
+      const targetFriendId = isDemo ? state.demoViewAs : state.myFriendId;
+      const thread = getThread(targetFriendId);
+      const req = thread.find(r => r.requestId === requestId);
       if (req) {
         req.status = decision;
         req.auto = false;
       }
+
+      if (isDemo) {
+        thread.push({
+          kind: "text",
+          from: "friend",
+          text: decision === "agree" ? "✅ 사진 공개에 동의합니다!" : "🚫 사진 공개를 거부합니다.",
+          timestamp: Date.now()
+        });
+        applyConsentDecision(faceId, decision, false);
+        return;
+      }
+
       if (guestConn && guestConn.open) {
         guestConn.send({
           type: "CONSENT_RESPONSE",
-          payload: { requestId, faceId, decision, auto: false }
+          payload: { friendId: targetFriendId, requestId, faceId, decision, auto: false }
         });
       } else {
         alert("호스트와 연결이 끊어져 재연결 중입니다. 잠시 후 다시 눌러주세요.");
@@ -1700,7 +1872,7 @@
 
     /**
      * ============================================================================
-     * 기능 4: Canvas 픽셀 모자이크 합성 & 최종본 친구 휴대폰 전달
+     * 기능 4: Canvas 픽셀 모자이크 합성 & 최종본 전달
      * ============================================================================
      */
     window.generateFinalPhoto = function() {
@@ -1747,15 +1919,13 @@
 
         const taggedIds = [...new Set(state.faces.map(f => f.taggedId).filter(id => id && id !== "uploader_kim"))];
         if (taggedIds.length > 0) {
+          taggedIds.forEach(fid => {
+            getThread(fid).push({ kind: "final", from: "uploader", imageUrl: finalUrl, timestamp: Date.now() });
+          });
           Object.values(hostConnections).forEach(conn => {
             if (conn.open) {
               sendChunked(conn, "FINAL_PHOTO", { targetFriendIds: taggedIds, imageUrl: finalUrl });
             }
-          });
-          if (!window._demoFinals) window._demoFinals = {};
-          taggedIds.forEach(fid => {
-            if (!window._demoFinals[fid]) window._demoFinals[fid] = [];
-            window._demoFinals[fid].unshift({ imageUrl: finalUrl, timestamp: Date.now() });
           });
         }
 
@@ -1823,6 +1993,14 @@
 
     window.switchUploaderTab = function(tabName) {
       state.uploaderTab = tabName;
+      if (tabName === "dm") state.uploaderUnread = 0;
+      render();
+    };
+
+    window.openUploaderDmChat = function(friendId) {
+      state.uploaderTab = "dm";
+      state.uploaderDmPartner = friendId;
+      state.uploaderUnread = 0;
       render();
     };
 
@@ -1891,28 +2069,30 @@
     };
 
     window.deleteFriend = function(idx) {
+      if (!state.friends[idx]) return;
       if (state.friends[idx].id === "uploader_kim") {
-        alert("업로더 본인 계정은 삭제할 수 없습니다.");
+        showToast("업로더 본인 계정은 삭제할 수 없습니다.");
         return;
       }
-      if (!confirm("이 친구 계정을 삭제할까요?")) return;
+      const deletedName = state.friends[idx].name;
       state.friends.splice(idx, 1);
       saveFriends();
       broadcastFriendsList();
       render();
+      showToast(`${deletedName} 계정을 삭제했습니다.`);
     };
 
     window.resetFriendsDefault = function() {
-      if (!confirm("친구 목록을 초기 예시 데이터로 되돌릴까요?")) return;
       state.friends = JSON.parse(JSON.stringify(DEFAULT_FRIENDS));
       saveFriends();
       broadcastFriendsList();
       render();
+      showToast("친구 목록을 초기 예시 데이터로 되돌렸습니다.");
     };
 
     /**
      * ============================================================================
-     * UI 렌더링 (인스타그램 스타일 컴포넌트)
+     * UI 렌더링
      * ============================================================================
      */
     function svgIcon(name) {
@@ -1990,7 +2170,7 @@
             <div class="room-info">
               <h4>친구 접속 방 코드</h4>
               <div class="room-code-text">${state.roomCode || "----"}</div>
-              <div class="room-sub">QR 스캔 또는 코드 입력 · 접속자 ${Object.keys(state.onlineFriends).length}명</div>
+              <div class="room-sub">QR 스캔 또는 인스타 DM 링크 접속 · ${Object.keys(state.onlineFriends).length}명 연결</div>
             </div>
             <div id="qrcode"></div>
           </div>
@@ -2162,11 +2342,11 @@
             <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
               <span style="font-size:14px; font-weight:700;">얼굴별 공개 동의 현황</span>
               ${!allResponded && CONFIG.TIMEOUT_SEC > 0 ? `
-                <span style="font-size:12px; font-weight:700; color:var(--orange);">남은 시간 ${state.remainingSec}초</span>
+                <span style="font-size:12px; font-weight:700; color:var(--orange);">남은 시간 ${formatRemainingTime(state.remainingSec)}</span>
               ` : ""}
             </div>
 
-            <div style="border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:14px;">
+            <div style="border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:12px;">
               ${state.faces.length === 0 ? `
                 <div style="padding:14px; text-align:center; font-size:13px; color:var(--sub-text);">감지된 얼굴이 없습니다.</div>
               ` : state.faces.map((f, idx) => {
@@ -2179,11 +2359,27 @@
 
                 return `
                   <div class="friend-row" style="cursor:default;">
-                    <span style="font-size:14px; font-weight:600;">${label}</span>
+                    <div>
+                      <div style="font-size:14px; font-weight:600;">${label}</div>
+                      ${f.taggedId && f.taggedId !== "uploader_kim" ? `
+                        <div style="display:flex; gap:6px; margin-top:6px;">
+                          <button class="btn-insta-app" onclick="openRealInstagramDM('${f.taggedId}')">
+                            인스타 앱 DM
+                          </button>
+                          <button class="btn-secondary" style="padding:5px 9px; font-size:11px;" onclick="openUploaderDmChat('${f.taggedId}')">
+                            앱 내 대화
+                          </button>
+                        </div>
+                      ` : ""}
+                    </div>
                     <span class="chip ${chipClass}">${chipText}</span>
                   </div>
                 `;
               }).join("")}
+            </div>
+
+            <div style="font-size:12px; color:var(--sub-text); margin-bottom:12px; line-height:1.45;">
+              * <b>인스타 앱 DM</b>을 누르면 요청 문구와 동의 링크가 자동 복사되며 실제 인스타그램 앱이 열립니다. 붙여넣기만 해주세요.
             </div>
 
             <button class="btn-primary" ${!allResponded ? "disabled" : ""} onclick="generateFinalPhoto()">
@@ -2208,6 +2404,128 @@
       }
 
       return bodyHTML;
+    }
+
+    // 업로더의 1:1 DM 목록 & 채팅방 화면
+    function renderUploaderDmView() {
+      const uploader = getUploaderAccount();
+      const otherFriends = state.friends.filter(f => f.id !== "uploader_kim");
+
+      if (state.uploaderDmPartner) {
+        const partner = state.friends.find(f => f.id === state.uploaderDmPartner) || { id: state.uploaderDmPartner, name: state.uploaderDmPartner, emoji: "👤" };
+        const isOnline = !!state.onlineFriends[partner.id];
+        const thread = getThread(partner.id);
+
+        return `
+          <div class="topbar">
+            <button class="btn-icon" onclick="state.uploaderDmPartner=null; render();">${svgIcon("back")}</button>
+            <div style="display:flex; align-items:center; gap:8px; flex:1; margin-left:6px;">
+              <div class="avatar-ring" style="width:30px; height:30px;">
+                <div class="avatar-inner" style="font-size:14px;">${partner.emoji}</div>
+              </div>
+              <div>
+                <div style="font-size:14px; font-weight:700; display:flex; align-items:center; gap:4px;">
+                  @${partner.id}
+                  ${isOnline ? `<span class="dot online"></span>` : ""}
+                </div>
+                <div style="font-size:11px; color:var(--sub-text);">${partner.name}</div>
+              </div>
+            </div>
+            <button class="btn-insta-app" onclick="openRealInstagramDM('${partner.id}')">인스타 앱 열기</button>
+          </div>
+
+          <div class="dm-thread">
+            ${thread.length === 0 ? `
+              <div style="text-align:center; color:var(--sub-text); font-size:13px; margin-top:40px;">
+                오른쪽 위 <b>인스타 앱 열기</b>를 누르면 실제 인스타그램 앱이 실행되며<br/>친구에게 보낼 동의 링크가 클립보드에 자동 복사됩니다.
+              </div>
+            ` : thread.map(item => {
+              if (item.kind === "request") {
+                return `
+                  <div class="dm-msg-group mine">
+                    <div class="dm-bubble">
+                      <div>${item.message}</div>
+                      ${item.cropUrl ? `<img src="${item.cropUrl}" class="dm-crop-preview" alt="얼굴 영역" />` : ""}
+                      <div style="margin-top:6px; font-size:11px; opacity:0.9;">
+                        상태: ${item.status === "pending" ? "응답 대기 중" : item.status === "agree" ? "✅ 동의 완료" : "🚫 거부됨"}
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }
+              if (item.kind === "final") {
+                return `
+                  <div class="dm-msg-group mine">
+                    <div class="dm-bubble">
+                      <div style="font-weight:700;">최종 사진을 전달했습니다</div>
+                      <img src="${item.imageUrl}" class="dm-final-img" alt="최종 사진" />
+                    </div>
+                  </div>
+                `;
+              }
+              const isMine = item.from === "uploader";
+              return `
+                <div class="dm-msg-group ${isMine ? "mine" : ""}">
+                  ${!isMine ? `
+                    <div class="avatar-ring" style="width:26px; height:26px;">
+                      <div class="avatar-inner" style="font-size:12px;">${partner.emoji}</div>
+                    </div>
+                  ` : ""}
+                  <div class="dm-bubble">${item.text}</div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+
+          <div class="dm-input-bar">
+            <input id="dmChatInput" class="dm-text-input" placeholder="@${partner.id}님에게 메시지 보내기..."
+                   onkeydown="if(event.key==='Enter') sendDirectMessage('${partner.id}', true)" />
+            <button class="btn-text" onclick="sendDirectMessage('${partner.id}', true)">전송</button>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="topbar">
+          <span style="width:24px;"></span>
+          <div class="topbar-title">@${uploader.id} · DM</div>
+          <span style="width:24px;"></span>
+        </div>
+
+        <div class="section-pad">
+          <div style="font-size:13px; font-weight:700; color:var(--sub-text); margin-bottom:8px;">
+            친구를 선택해 실제 인스타 앱 또는 앱 내 DM으로 연락하기
+          </div>
+          <div style="border:1px solid var(--border); border-radius:12px; overflow:hidden;">
+            ${otherFriends.map(f => {
+              const isOnline = !!state.onlineFriends[f.id];
+              const thread = getThread(f.id);
+              const lastMsg = thread[thread.length - 1];
+              const previewText = lastMsg
+                ? (lastMsg.kind === "request" ? "📸 얼굴 공개 동의 요청" : lastMsg.kind === "final" ? "🖼️ 최종 사진 전달됨" : lastMsg.text)
+                : f.name;
+
+              return `
+                <div class="friend-row" onclick="openUploaderDmChat('${f.id}')">
+                  <div class="friend-meta">
+                    <div class="avatar-ring">
+                      <div class="avatar-inner">${f.emoji}</div>
+                    </div>
+                    <div>
+                      <div class="friend-id">
+                        @${f.id}
+                        ${isOnline ? `<span class="dot online" title="접속 중"></span>` : ""}
+                      </div>
+                      <div class="friend-name">${previewText}</div>
+                    </div>
+                  </div>
+                  <button class="btn-insta-app" onclick="event.stopPropagation(); openRealInstagramDM('${f.id}')">인스타 DM</button>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
     }
 
     function renderUploaderFriendsManager() {
@@ -2301,9 +2619,7 @@
       const me = state.friends.find(f => f.id === currentFriendId) || { id: currentFriendId, name: currentFriendId, emoji: "👤", defaultConsent: "ask" };
       const uploader = getUploaderAccount();
       const myPref = safeGetStorage("fcs_pref_" + me.id) || me.defaultConsent || "ask";
-
-      const requests = isDemo ? (window._demoDMs?.[me.id] || []) : state.dmRequests;
-      const finals = isDemo ? (window._demoFinals?.[me.id] || []) : state.dmFinalPhotos;
+      const thread = getThread(me.id);
 
       if (!isDemo && state.friendTab === "settings") {
         return `
@@ -2361,53 +2677,73 @@
         </div>
 
         <div class="dm-thread">
-          ${requests.length === 0 && finals.length === 0 ? `
+          ${thread.length === 0 ? `
             <div style="text-align:center; color:var(--sub-text); font-size:13px; margin-top:40px;">
-              아직 도착한 동의 요청 메시지가 없습니다.
+              아직 도착한 DM 메시지가 없습니다.<br/>업로더가 요청을 보내면 이곳에 표시됩니다.
             </div>
-          ` : ""}
-
-          ${requests.map(req => `
-            <div class="dm-msg-group">
-              <div class="avatar-ring" style="width:28px; height:28px;">
-                <div class="avatar-inner" style="font-size:13px;">${uploader.emoji}</div>
-              </div>
-              <div class="dm-bubble">
-                <div>${req.message}</div>
-                ${req.cropUrl ? `<img src="${req.cropUrl}" class="dm-crop-preview" alt="내 얼굴 영역" />` : ""}
-                ${req.status === "pending" ? `
-                  <div class="dm-actions">
-                    <button class="dm-btn-agree" onclick="respondToConsent('${req.requestId}', '${req.faceId}', 'agree', ${isDemo})">동의</button>
-                    <button class="dm-btn-reject" onclick="respondToConsent('${req.requestId}', '${req.faceId}', 'reject', ${isDemo})">거부</button>
+          ` : thread.map(item => {
+            if (item.kind === "request") {
+              return `
+                <div class="dm-msg-group">
+                  <div class="avatar-ring" style="width:28px; height:28px;">
+                    <div class="avatar-inner" style="font-size:13px;">${uploader.emoji}</div>
                   </div>
-                ` : `
-                  <div style="margin-top:8px; font-size:12px; font-weight:700; color:${req.status === "agree" ? "#155724" : "#721c24"};">
-                    ${req.auto
-                      ? (req.status === "agree" ? "⚡ 자동으로 동의했어요" : "⚡ 자동으로 거부했어요")
-                      : (req.status === "agree" ? "✅ 동의함" : "🚫 거부함")}
+                  <div class="dm-bubble">
+                    <div>${item.message}</div>
+                    ${item.cropUrl ? `<img src="${item.cropUrl}" class="dm-crop-preview" alt="내 얼굴 영역" />` : ""}
+                    ${item.status === "pending" ? `
+                      <div class="dm-actions">
+                        <button class="dm-btn-agree" onclick="respondToConsent('${item.requestId}', '${item.faceId}', 'agree', ${isDemo})">동의</button>
+                        <button class="dm-btn-reject" onclick="respondToConsent('${item.requestId}', '${item.faceId}', 'reject', ${isDemo})">거부</button>
+                      </div>
+                    ` : `
+                      <div style="margin-top:8px; font-size:12px; font-weight:700; color:${item.status === "agree" ? "#155724" : "#721c24"};">
+                        ${item.auto
+                          ? (item.status === "agree" ? "⚡ 자동으로 동의했어요" : "⚡ 자동으로 거부했어요")
+                          : (item.status === "agree" ? "✅ 동의함" : "🚫 거부함")}
+                      </div>
+                    `}
                   </div>
-                `}
+                </div>
+              `;
+            }
+            if (item.kind === "final") {
+              return `
+                <div class="dm-msg-group">
+                  <div class="avatar-ring" style="width:28px; height:28px;">
+                    <div class="avatar-inner" style="font-size:13px;">${uploader.emoji}</div>
+                  </div>
+                  <div class="dm-bubble">
+                    <div style="font-weight:700;">최종 사진이 도착했어요</div>
+                    <img src="${item.imageUrl}" class="dm-final-img" alt="최종 사진" />
+                    <button class="btn-primary" style="margin-top:8px; padding:8px; font-size:13px; background:#262626;"
+                            onclick="downloadImage('${item.imageUrl}', 'shared_photo.jpg')">
+                      ${svgIcon("download")}
+                      <span>저장</span>
+                    </button>
+                    <div class="server-notice" style="font-size:11px; padding:6px;">사진은 서버에 저장되지 않아요</div>
+                  </div>
+                </div>
+              `;
+            }
+            const isFromFriend = item.from === "friend";
+            return `
+              <div class="dm-msg-group ${isFromFriend ? "mine" : ""}">
+                ${!isFromFriend ? `
+                  <div class="avatar-ring" style="width:28px; height:28px;">
+                    <div class="avatar-inner" style="font-size:13px;">${uploader.emoji}</div>
+                  </div>
+                ` : ""}
+                <div class="dm-bubble">${item.text}</div>
               </div>
-            </div>
-          `).join("")}
+            `;
+          }).join("")}
+        </div>
 
-          ${finals.map(fin => `
-            <div class="dm-msg-group">
-              <div class="avatar-ring" style="width:28px; height:28px;">
-                <div class="avatar-inner" style="font-size:13px;">${uploader.emoji}</div>
-              </div>
-              <div class="dm-bubble">
-                <div style="font-weight:700;">최종 사진이 도착했어요</div>
-                <img src="${fin.imageUrl}" class="dm-final-img" alt="최종 사진" />
-                <button class="btn-primary" style="margin-top:8px; padding:8px; font-size:13px; background:#262626;"
-                        onclick="downloadImage('${fin.imageUrl}', 'shared_photo.jpg')">
-                  ${svgIcon("download")}
-                  <span>저장</span>
-                </button>
-                <div class="server-notice" style="font-size:11px; padding:6px;">사진은 서버에 저장되지 않아요</div>
-              </div>
-            </div>
-          `).join("")}
+        <div class="dm-input-bar">
+          <input id="dmChatInput" class="dm-text-input" placeholder="@${uploader.id}님에게 답장 보내기..."
+                 onkeydown="if(event.key==='Enter') sendDirectMessage('${uploader.id}', false)" />
+          <button class="btn-text" onclick="sendDirectMessage('${uploader.id}', false)">전송</button>
         </div>
       `;
     }
@@ -2420,6 +2756,11 @@
           <button class="nav-item ${state.uploaderTab === "post" ? "active" : ""}" onclick="switchUploaderTab('post')">
             ${svgIcon("post")}
             <span>새 게시물</span>
+          </button>
+          <button class="nav-item ${state.uploaderTab === "dm" ? "active" : ""}" onclick="switchUploaderTab('dm')">
+            ${svgIcon("dm")}
+            <span>DM</span>
+            ${state.uploaderUnread > 0 ? `<span class="badge-red">${state.uploaderUnread}</span>` : ""}
           </button>
           <button class="nav-item ${state.uploaderTab === "friends" ? "active" : ""}" onclick="switchUploaderTab('friends')">
             ${svgIcon("users")}
@@ -2494,6 +2835,8 @@
       if (state.role === "uploader") {
         if (state.demoMode && state.demoViewAs !== "uploader") {
           main.innerHTML = renderFriendScreen(true);
+        } else if (state.uploaderTab === "dm") {
+          main.innerHTML = renderUploaderDmView();
         } else if (state.uploaderTab === "friends") {
           main.innerHTML = renderUploaderFriendsManager();
         } else {
@@ -2516,11 +2859,6 @@
       bindPhotoInteractions();
     }
 
-    /**
-     * ============================================================================
-     * 앱 시작점
-     * ============================================================================
-     */
     loadFriends();
     if (state.role === "uploader") {
       initHostPeer();
