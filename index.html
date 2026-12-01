@@ -1,0 +1,2538 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>얼굴 공개 동의 시스템</title>
+  <!-- 외부 라이브러리 CDN (PeerJS, qrcodejs, MediaPipe Tasks Vision은 ES Module로 로드) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --sub-bg: #fafafa;
+      --border: #dbdbdb;
+      --text: #262626;
+      --sub-text: #8e8e8e;
+      --blue: #0095f6;
+      --blue-hover: #1877f2;
+      --red: #ed4956;
+      --green: #2ecc71;
+      --orange: #f39c12;
+      --insta-grad: linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
+      background-color: #f2f2f2;
+      color: var(--text);
+      line-height: 1.4;
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+    }
+
+    #app {
+      width: 100%;
+      max-width: 430px;
+      background: var(--bg);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 0 20px rgba(0, 0, 0, 0.06);
+      overflow-x: hidden;
+    }
+
+    /* 상단 헤더 */
+    .topbar {
+      height: 48px;
+      padding: 0 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .topbar-title {
+      font-size: 16px;
+      font-weight: 700;
+      text-align: center;
+      flex: 1;
+    }
+
+    .btn-text {
+      background: none;
+      border: none;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--blue);
+      cursor: pointer;
+      padding: 6px 4px;
+    }
+    .btn-text:disabled {
+      color: #b2dffc;
+      cursor: not-allowed;
+    }
+    .btn-icon {
+      background: none;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      color: var(--text);
+    }
+
+    /* 시연 모드 및 연결 상태 바 */
+    .status-strip {
+      background: var(--sub-bg);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      gap: 8px;
+    }
+
+    .conn-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+      color: var(--sub-text);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ccc;
+      display: inline-block;
+    }
+    .dot.online { background: var(--green); }
+    .dot.warn { background: var(--orange); }
+    .dot.offline { background: var(--red); }
+
+    /* 토글 스위치 */
+    .switch-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .switch {
+      position: relative;
+      width: 34px;
+      height: 18px;
+      background: #ccc;
+      border-radius: 18px;
+      transition: 0.2s;
+    }
+    .switch::after {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      top: 2px;
+      left: 2px;
+      transition: 0.2s;
+    }
+    .switch.on { background: var(--blue); }
+    .switch.on::after { left: 18px; }
+
+    /* 시연 모드 전환 바 */
+    .demo-bar {
+      background: #eef7ff;
+      border-bottom: 1px solid #cce4ff;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+    .demo-chip {
+      border: 1px solid #b8daff;
+      background: #fff;
+      border-radius: 16px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .demo-chip.active {
+      background: var(--blue);
+      color: #fff;
+      border-color: var(--blue);
+    }
+
+    /* 메인 컨텐츠 */
+    .content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 64px;
+    }
+
+    /* 방 초대 / 연결 카드 */
+    .room-card {
+      margin: 12px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--sub-bg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .room-info h4 {
+      font-size: 13px;
+      color: var(--sub-text);
+      margin-bottom: 2px;
+    }
+    .room-code-text {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 2px;
+      color: var(--text);
+    }
+    .room-sub {
+      font-size: 11px;
+      color: var(--sub-text);
+      margin-top: 4px;
+    }
+    #qrcode {
+      width: 76px;
+      height: 76px;
+      background: #fff;
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    #qrcode img, #qrcode canvas {
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* 정사각형 사진 스테이지 */
+    .stage-container {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: #fafafa;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      user-select: none;
+      touch-action: none;
+    }
+
+    .photo-wrapper {
+      position: relative;
+      display: inline-block;
+      max-width: 100%;
+      max-height: 100%;
+    }
+    .photo-wrapper img {
+      display: block;
+      max-width: 100%;
+      max-height: 430px;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    /* 얼굴 박스 & 인스타 태그 라벨 */
+    .face-box {
+      position: absolute;
+      border: 2px solid #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(0,0,0,0.2);
+      cursor: move;
+      touch-action: none;
+    }
+    .face-box.selected {
+      border-color: #0095f6;
+      box-shadow: 0 0 0 2px rgba(0, 149, 246, 0.4);
+    }
+
+    .face-del-btn {
+      position: absolute;
+      top: -10px;
+      right: -10px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(20, 20, 20, 0.85);
+      color: #fff;
+      border: 1.5px solid #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 10;
+    }
+
+    .face-resize-handle {
+      position: absolute;
+      bottom: -8px;
+      right: -8px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid #0095f6;
+      cursor: nwse-resize;
+      z-index: 10;
+    }
+
+    /* 인스타 검은 반투명 태그 말풍선 */
+    .insta-tag-bubble {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 20, 20, 0.85);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 6px;
+      white-space: nowrap;
+      pointer-events: auto;
+      cursor: pointer;
+      z-index: 15;
+    }
+    .insta-tag-bubble::before {
+      content: "";
+      position: absolute;
+      top: -5px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-bottom: 5px solid rgba(20, 20, 20, 0.85);
+    }
+    .insta-tag-bubble.untagged {
+      background: rgba(0, 149, 246, 0.9);
+    }
+    .insta-tag-bubble.untagged::before {
+      border-bottom-color: rgba(0, 149, 246, 0.9);
+    }
+
+    /* 로딩 오버레이 */
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      z-index: 30;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .spinner {
+      width: 28px;
+      height: 28px;
+      border: 3px solid #dbdbdb;
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* 버튼 & 폼 요소 */
+    .btn-primary {
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 11px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-primary:disabled {
+      background: #b2dffc;
+      cursor: not-allowed;
+    }
+    .btn-secondary {
+      background: #efefef;
+      color: var(--text);
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-secondary.active {
+      background: #262626;
+      color: #fff;
+    }
+
+    .section-pad {
+      padding: 14px;
+    }
+
+    /* 아바타 (인스타 그라데이션 테두리) */
+    .avatar-ring {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      padding: 2px;
+      background: var(--insta-grad);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .avatar-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      border: 2px solid #fff;
+    }
+
+    /* 계정 검색 모달/시트 */
+    .tag-picker {
+      margin: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+      overflow: hidden;
+    }
+    .tag-search-input {
+      width: 100%;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+    .friend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-bottom: 1px solid #f4f4f4;
+      cursor: pointer;
+    }
+    .friend-row:last-child { border-bottom: none; }
+    .friend-row.disabled {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+    .friend-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .friend-id {
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .friend-name {
+      font-size: 12px;
+      color: var(--sub-text);
+    }
+
+    /* 상태 칩 */
+    .chip {
+      padding: 4px 9px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .chip.pending { background: #fff3cd; color: #856404; }
+    .chip.agree { background: #d4edda; color: #155724; }
+    .chip.reject { background: #f8d7da; color: #721c24; }
+    .chip.none { background: #e2e3e5; color: #383d41; }
+
+    /* 공유 단계 캡션 박스 */
+    .share-header {
+      display: flex;
+      gap: 12px;
+      padding: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .share-thumb {
+      width: 64px;
+      height: 64px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .share-caption {
+      flex: 1;
+      border: none;
+      resize: none;
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      min-height: 64px;
+    }
+
+    /* 친구 화면 DM UI */
+    .dm-thread {
+      flex: 1;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-y: auto;
+    }
+    .dm-msg-group {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      max-width: 88%;
+    }
+    .dm-bubble {
+      background: #efefef;
+      color: var(--text);
+      padding: 11px 14px;
+      border-radius: 18px;
+      border-bottom-left-radius: 4px;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .dm-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .dm-btn-agree {
+      flex: 1;
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 0;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .dm-btn-reject {
+      flex: 1;
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 0;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .dm-crop-preview {
+      width: 64px;
+      height: 64px;
+      border-radius: 10px;
+      object-fit: cover;
+      margin-top: 8px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+    .dm-final-img {
+      width: 100%;
+      border-radius: 12px;
+      margin-top: 8px;
+      border: 1px solid var(--border);
+      display: block;
+    }
+
+    /* 슬라이드 알림 배너 */
+    .toast-banner {
+      position: fixed;
+      top: -80px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 24px);
+      max-width: 406px;
+      background: #262626;
+      color: #fff;
+      padding: 12px 14px;
+      border-radius: 12px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 200;
+      transition: top 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .toast-banner.show {
+      top: 12px;
+    }
+
+    /* 3단 세그먼트 토글 (항상 동의/거부) */
+    .segment-control {
+      display: flex;
+      background: #efefef;
+      border-radius: 8px;
+      padding: 3px;
+      margin-top: 6px;
+    }
+    .segment-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 6px 4px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      color: var(--sub-text);
+    }
+    .segment-btn.active {
+      background: #fff;
+      color: var(--text);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+    }
+
+    /* 하단 탭 바 */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      width: 100%;
+      max-width: 430px;
+      height: 50px;
+      background: var(--bg);
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      z-index: 60;
+    }
+    .nav-item {
+      background: none;
+      border: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      color: var(--sub-text);
+      cursor: pointer;
+      position: relative;
+      padding: 4px 16px;
+    }
+    .nav-item.active {
+      color: var(--text);
+      font-weight: 700;
+    }
+    .badge-red {
+      position: absolute;
+      top: 0;
+      right: 10px;
+      background: var(--red);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      min-width: 16px;
+      height: 16px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 4px;
+    }
+
+    /* 안내 문구 */
+    .privacy-footer {
+      text-align: center;
+      font-size: 11px;
+      color: var(--sub-text);
+      padding: 12px 16px 20px;
+    }
+    .server-notice {
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--blue);
+      background: #eef7ff;
+      padding: 8px;
+      border-radius: 8px;
+      margin-top: 10px;
+    }
+    .alert-box {
+      background: #fff8e6;
+      border: 1px solid #ffe58f;
+      color: #874d00;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin: 10px 14px 0;
+      text-align: center;
+      font-weight: 600;
+    }
+
+    /* 모달 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 150;
+      padding: 16px;
+    }
+    .modal-box {
+      background: #fff;
+      width: 100%;
+      max-width: 360px;
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .input-field {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 14px;
+      margin-top: 4px;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- 슬라이드 알림 배너 -->
+    <div id="toastBanner" class="toast-banner">
+      <span id="toastText">새 알림이 도착했습니다.</span>
+      <span style="font-size:11px; opacity:0.8;">확인</span>
+    </div>
+
+    <!-- 상단 연결 상태 및 시연 모드 바 -->
+    <div class="status-strip">
+      <div class="conn-badge">
+        <span id="connDot" class="dot"></span>
+        <span id="connLabel">초기화 중...</span>
+      </div>
+      <div id="demoToggleWrap" class="switch-wrap" onclick="toggleDemoMode()">
+        <span>시연 모드</span>
+        <div id="demoSwitch" class="switch"></div>
+      </div>
+    </div>
+
+    <!-- 시연 모드 계정 전환 바 -->
+    <div id="demoAccountBar" class="demo-bar" style="display:none;"></div>
+
+    <!-- 동적 메인 뷰 컨테이너 -->
+    <div id="mainView" class="content"></div>
+
+    <!-- 개인정보 보호 고정 문구 -->
+    <div class="privacy-footer">
+      얼굴 인식은 위치만 찾으며 누구인지 판별하지 않습니다
+    </div>
+
+    <!-- 하단 내비게이션 -->
+    <nav id="bottomNav" class="bottom-nav"></nav>
+  </div>
+
+  <!-- 친구 추가/수정 모달 -->
+  <div id="friendModal" class="modal-backdrop" style="display:none;">
+    <div class="modal-box">
+      <h3 id="friendModalTitle" style="font-size:16px; margin-bottom:12px;">친구 추가</h3>
+      <label style="font-size:12px; font-weight:600;">아이디 (@ 제외)</label>
+      <input id="fmId" class="input-field" placeholder="예: minsu" />
+      <label style="font-size:12px; font-weight:600;">표시 이름</label>
+      <input id="fmName" class="input-field" placeholder="예: 김민수" />
+      <label style="font-size:12px; font-weight:600;">아바타 이모지</label>
+      <input id="fmEmoji" class="input-field" placeholder="예: 😎" value="😊" />
+      <label style="font-size:12px; font-weight:600;">기본 동의 설정</label>
+      <select id="fmDefault" class="input-field">
+        <option value="ask">매번 물어보기</option>
+        <option value="agree">항상 동의</option>
+        <option value="reject">항상 거부</option>
+      </select>
+      <div style="display:flex; gap:8px; margin-top:6px;">
+        <button class="btn-secondary" style="flex:1;" onclick="closeFriendModal()">취소</button>
+        <button class="btn-primary" style="flex:1;" onclick="saveFriendForm()">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { FaceDetector, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
+
+    /**
+     * ============================================================================
+     * [CONFIG] 시스템 주요 설정 상수 (발표 및 환경에 맞게 손쉽게 수정 가능)
+     * ============================================================================
+     */
+    const CONFIG = {
+      // 친구에게 전송되는 DM 요청 메시지 템플릿 ({uploader}가 업로더 아이디로 치환됨)
+      MESSAGE: "📸 @{uploader}님이 올린 사진에 회원님 얼굴이 있어요. 공개할까요?",
+      // 동의 응답 제한 시간(초). 시간 초과 시 자동 '거부' 처리 (0으로 설정 시 무제한)
+      TIMEOUT_SEC: 30,
+      // 업로드 이미지 긴 변 최대 픽셀 크기 및 JPEG 압축 품질
+      MAX_IMAGE_SIZE: 1280,
+      JPEG_QUALITY: 0.85,
+      // 모자이크 블록 강도 (얼굴 너비의 1 / MOSAIC_DIVISOR 크기, 최소 10px)
+      MOSAIC_DIVISOR: 8,
+      MOSAIC_MIN_PX: 10,
+      // P2P 대용량 데이터(최종 사진 등) 분할 전송 청크 크기 (16KB)
+      CHUNK_SIZE: 16384
+    };
+
+    /**
+     * ============================================================================
+     * 초기 친구 데이터 & 전역 상태
+     * ============================================================================
+     */
+    const DEFAULT_FRIENDS = [
+      { id: "uploader_kim", name: "김업로더 (나)", emoji: "🧑🏻‍💻", color: "#e3f2fd", defaultConsent: "ask" },
+      { id: "minsu", name: "박민수", emoji: "😎", color: "#fce4ec", defaultConsent: "ask" },
+      { id: "jieun", name: "이지은", emoji: "🌸", color: "#f3e5f5", defaultConsent: "ask" },
+      { id: "hajun", name: "최하준", emoji: "🏀", color: "#e8f5e9", defaultConsent: "ask" },
+      { id: "celeb_star", name: "한별 (셀럽)", emoji: "⭐", color: "#fff8e1", defaultConsent: "agree" }
+    ];
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialRole = urlParams.get("role") === "friend" ? "friend" : "uploader";
+    const initialRoom = (urlParams.get("room") || "").toUpperCase();
+
+    const state = {
+      role: initialRole,          // 'uploader' | 'friend'
+      roomCode: initialRoom,
+      demoMode: false,            // 시연 모드 ON/OFF
+      demoViewAs: "uploader",     // 시연 모드일 때 현재 보고 있는 시점 ('uploader' 또는 친구 id)
+      uploaderTab: "post",        // 'post' | 'friends'
+      step: 1,                    // 1:사진선택, 2:사람태그, 3:공유작성, 4:게시상태/최종
+      caption: "오늘 찍은 사진!",
+      imageDataUrl: null,
+      imageWidth: 0,
+      imageHeight: 0,
+      detecting: false,
+      detectMsg: "",
+      manualDrawMode: false,
+      faces: [],                  // { faceId, box:{x,y,w,h}, taggedId, status:"pending"|"agree"|"reject"|"none", auto:boolean }
+      selectedFaceId: null,
+      tagSearchQuery: "",
+      friends: [],
+      onlineFriends: {},          // { friendId: peerId }
+      finalImageDataUrl: null,
+      finalSent: false,
+      timeoutTimerId: null,
+      remainingSec: CONFIG.TIMEOUT_SEC,
+
+      // 친구(게스트) 전용 상태
+      friendTab: "dm",            // 'dm' | 'settings'
+      myFriendId: null,
+      dmRequests: [],             // { requestId, uploaderId, faceId, message, cropUrl, status, auto, timestamp }
+      dmFinalPhotos: [],          // { imageUrl, timestamp }
+      unreadCount: 0,
+      connStatus: "disconnected"  // 'connected' | 'reconnecting' | 'disconnected'
+    };
+
+    // PeerJS & MediaPipe 전역 인스턴스
+    let peer = null;
+    let hostConnections = {};     // 호스트가 관리하는 친구 연결 맵 { peerId: DataConnection }
+    let guestConn = null;         // 친구가 호스트와 맺은 연결
+    let incomingChunks = {};      // 청크 수신 버퍼
+    let faceDetector = null;
+    let editingFriendIndex = -1;
+
+    /**
+     * ============================================================================
+     * 초기화 및 로컬스토리지 관리
+     * ============================================================================
+     */
+    function loadFriends() {
+      try {
+        const saved = localStorage.getItem("fcs_friends_v1");
+        if (saved) {
+          state.friends = JSON.parse(saved);
+        } else {
+          state.friends = JSON.parse(JSON.stringify(DEFAULT_FRIENDS));
+          saveFriends();
+        }
+      } catch (e) {
+        state.friends = JSON.parse(JSON.stringify(DEFAULT_FRIENDS));
+      }
+    }
+
+    function saveFriends() {
+      try {
+        localStorage.setItem("fcs_friends_v1", JSON.stringify(state.friends));
+      } catch (e) {
+        console.warn("친구 목록 저장 실패:", e);
+      }
+    }
+
+    function getUploaderAccount() {
+      return state.friends.find(f => f.id === "uploader_kim") || state.friends[0] || { id: "uploader_kim", name: "업로더", emoji: "🧑🏻‍💻" };
+    }
+
+    function showToast(msg) {
+      const banner = document.getElementById("toastBanner");
+      const text = document.getElementById("toastText");
+      text.textContent = msg;
+      banner.classList.add("show");
+      setTimeout(() => banner.classList.remove("show"), 3200);
+    }
+
+    function updateConnUI(status, text) {
+      state.connStatus = status;
+      const dot = document.getElementById("connDot");
+      const label = document.getElementById("connLabel");
+      dot.className = "dot " + (status === "connected" ? "online" : status === "reconnecting" ? "warn" : "offline");
+      label.textContent = text;
+    }
+
+    /**
+     * ============================================================================
+     * PeerJS 실시간 P2P 통신 (청크 분할 및 자동 재연결 포함)
+     * ============================================================================
+     */
+    function generateRoomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function sendChunked(conn, type, payloadObj) {
+      if (!conn || !conn.open) return;
+      const jsonStr = JSON.stringify(payloadObj);
+      if (jsonStr.length <= CONFIG.CHUNK_SIZE) {
+        conn.send({ type, payload: payloadObj });
+        return;
+      }
+      const msgId = "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 7);
+      const totalChunks = Math.ceil(jsonStr.length / CONFIG.CHUNK_SIZE);
+      for (let i = 0; i < totalChunks; i++) {
+        const chunk = jsonStr.slice(i * CONFIG.CHUNK_SIZE, (i + 1) * CONFIG.CHUNK_SIZE);
+        conn.send({
+          type: "__CHUNK__",
+          payload: { msgId, targetType: type, index: i, total: totalChunks, chunk }
+        });
+      }
+    }
+
+    function handleIncomingRaw(raw, senderConn) {
+      if (!raw || !raw.type) return;
+      if (raw.type === "__CHUNK__") {
+        const { msgId, targetType, index, total, chunk } = raw.payload;
+        if (!incomingChunks[msgId]) incomingChunks[msgId] = { parts: new Array(total), received: 0 };
+        incomingChunks[msgId].parts[index] = chunk;
+        incomingChunks[msgId].received++;
+        if (incomingChunks[msgId].received === total) {
+          try {
+            const fullObj = JSON.parse(incomingChunks[msgId].parts.join(""));
+            delete incomingChunks[msgId];
+            routeMessage({ type: targetType, payload: fullObj }, senderConn);
+          } catch (e) {
+            console.error("청크 조립 오류:", e);
+          }
+        }
+        return;
+      }
+      routeMessage(raw, senderConn);
+    }
+
+    function initHostPeer() {
+      if (!state.roomCode) state.roomCode = generateRoomCode();
+      const hostPeerId = "fcs-" + state.roomCode;
+      updateConnUI("reconnecting", "방 생성 중...");
+
+      try {
+        peer = new Peer(hostPeerId, { debug: 1 });
+        peer.on("open", () => {
+          updateConnUI("connected", `호스트 연결됨 (${state.roomCode})`);
+          render();
+        });
+        peer.on("connection", (conn) => {
+          hostConnections[conn.peer] = conn;
+          conn.on("open", () => {
+            conn.send({ type: "SYNC_FRIENDS", payload: { friends: state.friends, onlineFriends: state.onlineFriends } });
+          });
+          conn.on("data", (data) => handleIncomingRaw(data, conn));
+          conn.on("close", () => {
+            delete hostConnections[conn.peer];
+            for (const [fid, pid] of Object.entries(state.onlineFriends)) {
+              if (pid === conn.peer) delete state.onlineFriends[fid];
+            }
+            broadcastFriendsList();
+            render();
+          });
+        });
+        peer.on("disconnected", () => {
+          updateConnUI("reconnecting", "재연결 중...");
+          setTimeout(() => { if (peer && !peer.destroyed) peer.reconnect(); }, 2000);
+        });
+        peer.on("error", (err) => {
+          console.error("Host Peer Error:", err);
+          if (err.type === "unavailable-id") {
+            state.roomCode = generateRoomCode();
+            peer.destroy();
+            initHostPeer();
+          } else {
+            updateConnUI("disconnected", "연결 오류 (시연 모드 사용 가능)");
+          }
+        });
+      } catch (e) {
+        updateConnUI("disconnected", "P2P 초기화 실패");
+      }
+    }
+
+    function broadcastFriendsList() {
+      Object.values(hostConnections).forEach(conn => {
+        if (conn.open) {
+          conn.send({ type: "SYNC_FRIENDS", payload: { friends: state.friends, onlineFriends: state.onlineFriends } });
+        }
+      });
+    }
+
+    function connectToHost(codeInput) {
+      const code = (codeInput || state.roomCode || "").trim().toUpperCase();
+      if (code.length !== 4) {
+        alert("4자리 방 코드를 정확히 입력해 주세요.");
+        return;
+      }
+      state.roomCode = code;
+      updateConnUI("reconnecting", "호스트 연결 중...");
+
+      if (peer && !peer.destroyed) {
+        connectGuestDataChannel();
+        return;
+      }
+
+      try {
+        peer = new Peer({ debug: 1 });
+        peer.on("open", () => connectGuestDataChannel());
+        peer.on("disconnected", () => {
+          updateConnUI("reconnecting", "재연결 중...");
+          setTimeout(() => { if (peer && !peer.destroyed) peer.reconnect(); }, 2000);
+        });
+        peer.on("error", (err) => {
+          console.error("Guest Peer Error:", err);
+          updateConnUI("reconnecting", "재연결 중...");
+          setTimeout(() => connectGuestDataChannel(), 2500);
+        });
+      } catch (e) {
+        updateConnUI("disconnected", "연결 실패");
+      }
+    }
+
+    function connectGuestDataChannel() {
+      if (!peer || peer.destroyed || !state.roomCode) return;
+      if (guestConn) {
+        try { guestConn.close(); } catch (e) {}
+      }
+      const targetId = "fcs-" + state.roomCode;
+      guestConn = peer.connect(targetId, { reliable: true });
+
+      guestConn.on("open", () => {
+        updateConnUI("connected", `연결됨 (${state.roomCode})`);
+        if (state.myFriendId) {
+          const savedPref = localStorage.getItem("fcs_pref_" + state.myFriendId);
+          guestConn.send({
+            type: "SELECT_ACCOUNT",
+            payload: { friendId: state.myFriendId, defaultConsent: savedPref || undefined }
+          });
+        }
+        render();
+      });
+
+      guestConn.on("data", (data) => handleIncomingRaw(data, guestConn));
+
+      guestConn.on("close", () => {
+        updateConnUI("reconnecting", "재연결 중...");
+        setTimeout(() => connectGuestDataChannel(), 2500);
+      });
+
+      guestConn.on("error", () => {
+        updateConnUI("reconnecting", "재연결 중...");
+      });
+    }
+
+    /**
+     * 메시지 라우터 ({ type, payload } 규격)
+     */
+    function routeMessage(msg, senderConn) {
+      const { type, payload } = msg;
+
+      // 1) 호스트가 받는 메시지
+      if (state.role === "uploader") {
+        if (type === "SELECT_ACCOUNT") {
+          const { friendId, defaultConsent } = payload;
+          state.onlineFriends[friendId] = senderConn.peer;
+          if (defaultConsent) {
+            const f = state.friends.find(x => x.id === friendId);
+            if (f) { f.defaultConsent = defaultConsent; saveFriends(); }
+          }
+          broadcastFriendsList();
+          render();
+        } else if (type === "UPDATE_PREF") {
+          const { friendId, defaultConsent } = payload;
+          const f = state.friends.find(x => x.id === friendId);
+          if (f) {
+            f.defaultConsent = defaultConsent;
+            saveFriends();
+            broadcastFriendsList();
+            render();
+          }
+        } else if (type === "CONSENT_RESPONSE") {
+          applyConsentDecision(payload.faceId, payload.decision, !!payload.auto);
+        }
+      }
+
+      // 2) 친구(게스트)가 받는 메시지
+      if (state.role === "friend") {
+        if (type === "SYNC_FRIENDS") {
+          state.friends = payload.friends || state.friends;
+          state.onlineFriends = payload.onlineFriends || {};
+          if (state.myFriendId) {
+            const me = state.friends.find(f => f.id === state.myFriendId);
+            const localPref = localStorage.getItem("fcs_pref_" + state.myFriendId);
+            if (me && localPref && me.defaultConsent !== localPref) {
+              me.defaultConsent = localPref;
+            }
+          }
+          render();
+        } else if (type === "CONSENT_REQUEST") {
+          if (payload.targetFriendId === state.myFriendId) {
+            handleIncomingConsentRequest(payload);
+          }
+        } else if (type === "FINAL_PHOTO") {
+          if (payload.targetFriendIds && payload.targetFriendIds.includes(state.myFriendId)) {
+            state.dmFinalPhotos.unshift({ imageUrl: payload.imageUrl, timestamp: Date.now() });
+            state.unreadCount++;
+            showToast("📩 최종 사진이 도착했어요!");
+            render();
+          }
+        }
+      }
+    }
+
+    /**
+     * ============================================================================
+     * MediaPipe FaceDetector (전체 + 2x2 타일링 + NMS + EXIF 보정)
+     * ============================================================================
+     */
+    async function initFaceDetector() {
+      if (faceDetector) return faceDetector;
+      const vision = await FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+      );
+      faceDetector = await FaceDetector.createFromOptions(vision, {
+        baseOptions: {
+          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite",
+          delegate: "CPU"
+        },
+        runningMode: "IMAGE",
+        minDetectionConfidence: 0.3
+      });
+      return faceDetector;
+    }
+
+    // EXIF 방향 보정 및 긴 변 1280px 리사이즈
+    function normalizeImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("파일을 읽을 수 없습니다."));
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("이미지 디코딩에 실패했습니다."));
+          img.onload = () => {
+            let w = img.naturalWidth;
+            let h = img.naturalHeight;
+            const maxDim = CONFIG.MAX_IMAGE_SIZE;
+            if (w > maxDim || h > maxDim) {
+              if (w >= h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            // 최신 모바일 브라우저는 createImageBitmap / img 로드 시 EXIF orientation을 자동 반영함
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve({
+              dataUrl: canvas.toDataURL("image/jpeg", CONFIG.JPEG_QUALITY),
+              canvas,
+              width: w,
+              height: h
+            });
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function computeIoU(a, b) {
+      const x1 = Math.max(a.x, b.x);
+      const y1 = Math.max(a.y, b.y);
+      const x2 = Math.min(a.x + a.w, b.x + b.w);
+      const y2 = Math.min(a.y + a.h, b.y + b.h);
+      const inter = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+      const union = a.w * a.h + b.w * b.h - inter;
+      return union <= 0 ? 0 : inter / union;
+    }
+
+    function applyNMS(detections, iouThreshold = 0.4) {
+      const sorted = [...detections].sort((a, b) => b.score - a.score);
+      const kept = [];
+      for (const det of sorted) {
+        if (!kept.some(k => computeIoU(k.box, det.box) >= iouThreshold)) {
+          kept.push(det);
+        }
+      }
+      return kept;
+    }
+
+    async function detectFacesEnhanced(sourceCanvas) {
+      const detector = await initFaceDetector();
+      const W = sourceCanvas.width;
+      const H = sourceCanvas.height;
+      const rawBoxes = [];
+
+      // 1) 전체 이미지 1차 탐지
+      const fullRes = detector.detect(sourceCanvas);
+      for (const d of (fullRes.detections || [])) {
+        const bb = d.boundingBox;
+        rawBoxes.push({
+          score: d.categories?.[0]?.score || 0.5,
+          box: {
+            x: Math.max(0, bb.originX / W),
+            y: Math.max(0, bb.originY / H),
+            w: Math.min(1, bb.width / W),
+            h: Math.min(1, bb.height / H)
+          }
+        });
+      }
+
+      // 2) 겹치는 2x2 타일링 (각 타일 60% 크기, 20% 오버랩)
+      const tileRatio = 0.6;
+      const offsets = [0, 0.4];
+      const tileCanvas = document.createElement("canvas");
+      const tileCtx = tileCanvas.getContext("2d");
+
+      for (const ox of offsets) {
+        for (const oy of offsets) {
+          const sx = Math.floor(ox * W);
+          const sy = Math.floor(oy * H);
+          const sw = Math.floor(tileRatio * W);
+          const sh = Math.floor(tileRatio * H);
+          tileCanvas.width = sw;
+          tileCanvas.height = sh;
+          tileCtx.clearRect(0, 0, sw, sh);
+          tileCtx.drawImage(sourceCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+          const tileRes = detector.detect(tileCanvas);
+          for (const d of (tileRes.detections || [])) {
+            const bb = d.boundingBox;
+            rawBoxes.push({
+              score: d.categories?.[0]?.score || 0.5,
+              box: {
+                x: Math.max(0, (sx + bb.originX) / W),
+                y: Math.max(0, (sy + bb.originY) / H),
+                w: Math.min(1, bb.width / W),
+                h: Math.min(1, bb.height / H)
+              }
+            });
+          }
+        }
+      }
+
+      // 3) IoU 0.4 기준 NMS 병합
+      const merged = applyNMS(rawBoxes, 0.4);
+      return merged.map((item, idx) => ({
+        faceId: "face_" + Date.now() + "_" + idx,
+        box: item.box,
+        taggedId: null,
+        status: "none",
+        auto: false
+      }));
+    }
+
+    /**
+     * ============================================================================
+     * 사진 업로드 & 얼굴 박스 인터랙션 (드래그 이동 / 리사이즈 / 수동 추가)
+     * ============================================================================
+     */
+    window.handlePhotoSelect = async function(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      state.detecting = true;
+      state.detectMsg = "";
+      state.faces = [];
+      state.finalImageDataUrl = null;
+      state.finalSent = false;
+      render();
+
+      try {
+        const norm = await normalizeImageFile(file);
+        state.imageDataUrl = norm.dataUrl;
+        state.imageWidth = norm.width;
+        state.imageHeight = norm.height;
+        render();
+
+        const detected = await detectFacesEnhanced(norm.canvas);
+        state.faces = detected;
+        if (detected.length === 0) {
+          state.detectMsg = "얼굴을 찾지 못했어요. 직접 지정해 주세요";
+        }
+      } catch (err) {
+        console.error(err);
+        state.detectMsg = "얼굴 인식 중 오류가 발생했어요: " + err.message;
+      } finally {
+        state.detecting = false;
+        render();
+      }
+    };
+
+    window.toggleManualDraw = function() {
+      state.manualDrawMode = !state.manualDrawMode;
+      state.selectedFaceId = null;
+      render();
+    };
+
+    window.deleteFaceBox = function(e, faceId) {
+      e.stopPropagation();
+      state.faces = state.faces.filter(f => f.faceId !== faceId);
+      if (state.selectedFaceId === faceId) state.selectedFaceId = null;
+      render();
+    };
+
+    window.selectFaceForTag = function(faceId) {
+      if (state.step !== 2 || state.manualDrawMode) return;
+      state.selectedFaceId = faceId;
+      state.tagSearchQuery = "";
+      render();
+    };
+
+    window.assignTagToFace = function(friendId) {
+      const face = state.faces.find(f => f.faceId === state.selectedFaceId);
+      if (!face) return;
+      face.taggedId = friendId;
+      // 업로더 본인(uploader_kim)으로 태그하면 즉시 자동 동의 처리
+      if (friendId === "uploader_kim") {
+        face.status = "agree";
+        face.auto = true;
+      } else {
+        face.status = "pending";
+        face.auto = false;
+      }
+      state.selectedFaceId = null;
+      render();
+    };
+
+    window.clearFaceTag = function() {
+      const face = state.faces.find(f => f.faceId === state.selectedFaceId);
+      if (!face) return;
+      face.taggedId = null;
+      face.status = "none";
+      face.auto = false;
+      state.selectedFaceId = null;
+      render();
+    };
+
+    // 사진 위 포인터 이벤트 바인딩 (박스 이동, 모서리 리사이즈, 수동 새 박스 드래그)
+    function bindPhotoInteractions() {
+      const wrapper = document.getElementById("photoWrapper");
+      if (!wrapper || state.step !== 2) return;
+
+      let activeAction = null; // { type: 'move'|'resize'|'draw', faceId, startX, startY, origBox }
+
+      const getRelPos = (clientX, clientY) => {
+        const rect = wrapper.getBoundingClientRect();
+        return {
+          rx: Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)),
+          ry: Math.max(0, Math.min(1, (clientY - rect.top) / rect.height))
+        };
+      };
+
+      wrapper.onpointerdown = (e) => {
+        if (e.target.closest(".face-del-btn") || e.target.closest(".insta-tag-bubble")) return;
+
+        const handleEl = e.target.closest(".face-resize-handle");
+        const boxEl = e.target.closest(".face-box");
+        const { rx, ry } = getRelPos(e.clientX, e.clientY);
+
+        if (handleEl && boxEl) {
+          const fid = boxEl.dataset.fid;
+          const face = state.faces.find(f => f.faceId === fid);
+          if (!face) return;
+          activeAction = { type: "resize", faceId: fid, startX: rx, startY: ry, origBox: { ...face.box } };
+          wrapper.setPointerCapture(e.pointerId);
+        } else if (boxEl && !state.manualDrawMode) {
+          const fid = boxEl.dataset.fid;
+          const face = state.faces.find(f => f.faceId === fid);
+          if (!face) return;
+          activeAction = { type: "move", faceId: fid, startX: rx, startY: ry, origBox: { ...face.box }, moved: false };
+          wrapper.setPointerCapture(e.pointerId);
+        } else if (state.manualDrawMode) {
+          const newId = "face_manual_" + Date.now();
+          const newFace = {
+            faceId: newId,
+            box: { x: rx, y: ry, w: 0.02, h: 0.02 },
+            taggedId: null,
+            status: "none",
+            auto: false
+          };
+          state.faces.push(newFace);
+          activeAction = { type: "draw", faceId: newId, startX: rx, startY: ry };
+          wrapper.setPointerCapture(e.pointerId);
+          renderBoxesOnly();
+        }
+      };
+
+      wrapper.onpointermove = (e) => {
+        if (!activeAction) return;
+        const { rx, ry } = getRelPos(e.clientX, e.clientY);
+        const face = state.faces.find(f => f.faceId === activeAction.faceId);
+        if (!face) return;
+
+        if (activeAction.type === "move") {
+          const dx = rx - activeAction.startX;
+          const dy = ry - activeAction.startY;
+          if (Math.abs(dx) > 0.005 || Math.abs(dy) > 0.005) activeAction.moved = true;
+          face.box.x = Math.max(0, Math.min(1 - face.box.w, activeAction.origBox.x + dx));
+          face.box.y = Math.max(0, Math.min(1 - face.box.h, activeAction.origBox.y + dy));
+        } else if (activeAction.type === "resize") {
+          const nw = Math.max(0.05, Math.min(1 - activeAction.origBox.x, rx - activeAction.origBox.x));
+          const nh = Math.max(0.05, Math.min(1 - activeAction.origBox.y, ry - activeAction.origBox.y));
+          face.box.w = nw;
+          face.box.h = nh;
+        } else if (activeAction.type === "draw") {
+          const x = Math.min(activeAction.startX, rx);
+          const y = Math.min(activeAction.startY, ry);
+          const w = Math.max(0.05, Math.abs(rx - activeAction.startX));
+          const h = Math.max(0.05, Math.abs(ry - activeAction.startY));
+          face.box = { x, y, w: Math.min(1 - x, w), h: Math.min(1 - y, h) };
+        }
+        renderBoxesOnly();
+      };
+
+      wrapper.onpointerup = (e) => {
+        if (!activeAction) return;
+        const act = activeAction;
+        activeAction = null;
+        try { wrapper.releasePointerCapture(e.pointerId); } catch (_) {}
+
+        if (act.type === "move" && !act.moved) {
+          selectFaceForTag(act.faceId);
+          return;
+        }
+        if (act.type === "draw") {
+          state.manualDrawMode = false;
+          state.selectedFaceId = act.faceId;
+          state.detectMsg = "";
+        }
+        render();
+      };
+    }
+
+    function renderBoxesOnly() {
+      const layer = document.getElementById("faceBoxesLayer");
+      if (!layer) return;
+      layer.innerHTML = buildFaceBoxesHTML();
+    }
+
+    /**
+     * ============================================================================
+     * 동의 요청 발송, 응답 처리 및 타임아웃
+     * ============================================================================
+     */
+    function createFaceCropThumbnail(box) {
+      return new Promise((resolve) => {
+        if (!state.imageDataUrl) return resolve(null);
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = 96;
+          canvas.height = 96;
+          const ctx = canvas.getContext("2d");
+          const sx = box.x * img.naturalWidth;
+          const sy = box.y * img.naturalHeight;
+          const sw = box.w * img.naturalWidth;
+          const sh = box.h * img.naturalHeight;
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 96, 96);
+          resolve(canvas.toDataURL("image/jpeg", 0.7));
+        };
+        img.onerror = () => resolve(null);
+        img.src = state.imageDataUrl;
+      });
+    }
+
+    window.sendConsentRequests = async function() {
+      const uploader = getUploaderAccount();
+      state.step = 4;
+      state.finalImageDataUrl = null;
+      state.finalSent = false;
+
+      // 상태 초기화
+      for (const f of state.faces) {
+        if (!f.taggedId) {
+          f.status = "none";
+          f.auto = false;
+        } else if (f.taggedId === uploader.id) {
+          f.status = "agree";
+          f.auto = true;
+        } else {
+          const friendObj = state.friends.find(fr => fr.id === f.taggedId);
+          // 호스트에 저장된 친구 기본 설정이 항상 동의/거부인 경우 즉시 반영
+          if (friendObj && friendObj.defaultConsent === "agree") {
+            f.status = "agree";
+            f.auto = true;
+          } else if (friendObj && friendObj.defaultConsent === "reject") {
+            f.status = "reject";
+            f.auto = true;
+          } else {
+            f.status = "pending";
+            f.auto = false;
+          }
+        }
+      }
+
+      const msgText = CONFIG.MESSAGE.replace("{uploader}", uploader.id);
+
+      // 태그된 친구들에게 개별 요청 전송 (원본 사진 제외, 작은 얼굴 크롭 썸네일만 포함)
+      for (const f of state.faces) {
+        if (!f.taggedId || f.taggedId === uploader.id) continue;
+        const cropUrl = await createFaceCropThumbnail(f.box);
+        const reqPayload = {
+          requestId: "req_" + f.faceId,
+          targetFriendId: f.taggedId,
+          uploaderId: uploader.id,
+          faceId: f.faceId,
+          message: msgText,
+          cropUrl,
+          presetDecision: f.auto ? f.status : null
+        };
+
+        // 1) 시연 모드 내부 큐에 적재
+        addDemoOrGuestRequest(reqPayload);
+
+        // 2) 연결된 실제 기기로 P2P 전송
+        const targetPeerId = state.onlineFriends[f.taggedId];
+        if (targetPeerId && hostConnections[targetPeerId]?.open) {
+          sendChunked(hostConnections[targetPeerId], "CONSENT_REQUEST", reqPayload);
+        } else {
+          // 전체 브로드캐스트 보조 (연결 직후 매핑 지연 대비)
+          Object.values(hostConnections).forEach(conn => {
+            if (conn.open) sendChunked(conn, "CONSENT_REQUEST", reqPayload);
+          });
+        }
+      }
+
+      startConsentTimer();
+      render();
+    };
+
+    function addDemoOrGuestRequest(reqPayload) {
+      // 시연 모드용으로 호스트 메모리에도 친구별 DM 내역 보관
+      if (!window._demoDMs) window._demoDMs = {};
+      if (!window._demoDMs[reqPayload.targetFriendId]) window._demoDMs[reqPayload.targetFriendId] = [];
+      const existing = window._demoDMs[reqPayload.targetFriendId].find(r => r.requestId === reqPayload.requestId);
+      if (!existing) {
+        window._demoDMs[reqPayload.targetFriendId].unshift({
+          ...reqPayload,
+          status: reqPayload.presetDecision || "pending",
+          auto: !!reqPayload.presetDecision,
+          timestamp: Date.now()
+        });
+      }
+    }
+
+    function handleIncomingConsentRequest(payload) {
+      if (state.dmRequests.some(r => r.requestId === payload.requestId)) return;
+
+      const myPref = localStorage.getItem("fcs_pref_" + state.myFriendId) ||
+                     state.friends.find(f => f.id === state.myFriendId)?.defaultConsent || "ask";
+
+      let status = "pending";
+      let auto = false;
+
+      if (myPref === "agree" || myPref === "reject") {
+        status = myPref;
+        auto = true;
+        if (guestConn && guestConn.open) {
+          guestConn.send({
+            type: "CONSENT_RESPONSE",
+            payload: { requestId: payload.requestId, faceId: payload.faceId, decision: status, auto: true }
+          });
+        }
+      } else {
+        state.unreadCount++;
+        showToast(`📸 @${payload.uploaderId}님의 동의 요청이 도착했어요!`);
+      }
+
+      state.dmRequests.unshift({
+        ...payload,
+        status,
+        auto,
+        timestamp: Date.now()
+      });
+      render();
+    }
+
+    window.respondToConsent = function(requestId, faceId, decision, isDemo = false) {
+      if (isDemo) {
+        const list = window._demoDMs?.[state.demoViewAs] || [];
+        const item = list.find(r => r.requestId === requestId);
+        if (item) {
+          item.status = decision;
+          item.auto = false;
+        }
+        applyConsentDecision(faceId, decision, false);
+        return;
+      }
+
+      const req = state.dmRequests.find(r => r.requestId === requestId);
+      if (req) {
+        req.status = decision;
+        req.auto = false;
+      }
+      if (guestConn && guestConn.open) {
+        guestConn.send({
+          type: "CONSENT_RESPONSE",
+          payload: { requestId, faceId, decision, auto: false }
+        });
+      } else {
+        alert("호스트와 연결이 끊어져 재연결 중입니다. 잠시 후 다시 눌러주세요.");
+      }
+      render();
+    };
+
+    function applyConsentDecision(faceId, decision, auto) {
+      const face = state.faces.find(f => f.faceId === faceId);
+      if (!face) return;
+      face.status = decision;
+      face.auto = auto;
+      checkAllResponded();
+      render();
+    }
+
+    function startConsentTimer() {
+      if (state.timeoutTimerId) clearInterval(state.timeoutTimerId);
+      if (!CONFIG.TIMEOUT_SEC || CONFIG.TIMEOUT_SEC <= 0) return;
+
+      state.remainingSec = CONFIG.TIMEOUT_SEC;
+      state.timeoutTimerId = setInterval(() => {
+        if (state.step !== 4 || state.finalImageDataUrl) {
+          clearInterval(state.timeoutTimerId);
+          return;
+        }
+        const hasPending = state.faces.some(f => f.taggedId && f.status === "pending");
+        if (!hasPending) {
+          clearInterval(state.timeoutTimerId);
+          return;
+        }
+        state.remainingSec--;
+        if (state.remainingSec <= 0) {
+          clearInterval(state.timeoutTimerId);
+          // 시간 초과된 대기(pending) 얼굴은 거부(reject)로 자동 전환
+          for (const f of state.faces) {
+            if (f.taggedId && f.status === "pending") {
+              f.status = "reject";
+              f.auto = true;
+            }
+          }
+          showToast("⏰ 응답 시간이 초과되어 미응답 얼굴을 거부 처리했습니다.");
+        }
+        render();
+      }, 1000);
+    }
+
+    function checkAllResponded() {
+      const hasPending = state.faces.some(f => f.taggedId && f.status === "pending");
+      if (!hasPending && state.timeoutTimerId) {
+        clearInterval(state.timeoutTimerId);
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 기능 4: Canvas 픽셀 모자이크 합성 & 최종본 친구 휴대폰 전달
+     * ============================================================================
+     */
+    window.generateFinalPhoto = function() {
+      if (!state.imageDataUrl) return;
+      const img = new Image();
+      img.onload = () => {
+        const W = img.naturalWidth;
+        const H = img.naturalHeight;
+        const canvas = document.createElement("canvas");
+        canvas.width = W;
+        canvas.height = H;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, W, H);
+
+        // agree가 아닌 모든 얼굴(reject, pending, none)에 픽셀화 모자이크 적용
+        for (const face of state.faces) {
+          if (face.status === "agree") continue;
+
+          const fx = Math.max(0, Math.floor(face.box.x * W));
+          const fy = Math.max(0, Math.floor(face.box.y * H));
+          const fw = Math.min(W - fx, Math.ceil(face.box.w * W));
+          const fh = Math.min(H - fy, Math.ceil(face.box.h * H));
+          if (fw <= 0 || fh <= 0) continue;
+
+          const blockSize = Math.max(CONFIG.MOSAIC_MIN_PX, Math.floor(fw / CONFIG.MOSAIC_DIVISOR));
+          const smallW = Math.max(1, Math.floor(fw / blockSize));
+          const smallH = Math.max(1, Math.floor(fh / blockSize));
+
+          const offCanvas = document.createElement("canvas");
+          offCanvas.width = smallW;
+          offCanvas.height = smallH;
+          const offCtx = offCanvas.getContext("2d");
+          offCtx.imageSmoothingEnabled = true;
+          offCtx.drawImage(canvas, fx, fy, fw, fh, 0, 0, smallW, smallH);
+
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(offCanvas, 0, 0, smallW, smallH, fx, fy, fw, fh);
+          ctx.restore();
+        }
+
+        const finalUrl = canvas.toDataURL("image/jpeg", CONFIG.JPEG_QUALITY);
+        state.finalImageDataUrl = finalUrl;
+        state.finalSent = true;
+
+        // 태그된 모든 친구들에게 최종 사진 P2P 전송
+        const taggedIds = [...new Set(state.faces.map(f => f.taggedId).filter(id => id && id !== "uploader_kim"))];
+        if (taggedIds.length > 0) {
+          Object.values(hostConnections).forEach(conn => {
+            if (conn.open) {
+              sendChunked(conn, "FINAL_PHOTO", { targetFriendIds: taggedIds, imageUrl: finalUrl });
+            }
+          });
+          // 시연 모드용 저장소에도 전달
+          if (!window._demoFinals) window._demoFinals = {};
+          taggedIds.forEach(fid => {
+            if (!window._demoFinals[fid]) window._demoFinals[fid] = [];
+            window._demoFinals[fid].unshift({ imageUrl: finalUrl, timestamp: Date.now() });
+          });
+        }
+
+        render();
+      };
+      img.src = state.imageDataUrl;
+    };
+
+    window.downloadImage = function(dataUrl, filename = "consent_photo.jpg") {
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    };
+
+    /**
+     * ============================================================================
+     * 시연 모드 & 친구 설정 제어
+     * ============================================================================
+     */
+    window.toggleDemoMode = function() {
+      state.demoMode = !state.demoMode;
+      state.demoViewAs = "uploader";
+      render();
+    };
+
+    window.switchDemoPersona = function(personaId) {
+      state.demoViewAs = personaId;
+      render();
+    };
+
+    window.selectGuestAccount = function(friendId) {
+      state.myFriendId = friendId;
+      const savedPref = localStorage.getItem("fcs_pref_" + friendId);
+      if (savedPref) {
+        const f = state.friends.find(x => x.id === friendId);
+        if (f) f.defaultConsent = savedPref;
+      }
+      if (guestConn && guestConn.open) {
+        guestConn.send({
+          type: "SELECT_ACCOUNT",
+          payload: { friendId, defaultConsent: savedPref || undefined }
+        });
+      }
+      render();
+    };
+
+    window.setFriendConsentPref = function(friendId, pref, isDemo = false) {
+      localStorage.setItem("fcs_pref_" + friendId, pref);
+      const f = state.friends.find(x => x.id === friendId);
+      if (f) f.defaultConsent = pref;
+
+      if (isDemo) {
+        saveFriends();
+      } else if (guestConn && guestConn.open) {
+        guestConn.send({
+          type: "UPDATE_PREF",
+          payload: { friendId, defaultConsent: pref }
+        });
+      }
+      render();
+    };
+
+    // 친구 관리 CRUD
+    window.openFriendModal = function(idx = -1) {
+      editingFriendIndex = idx;
+      const modal = document.getElementById("friendModal");
+      const title = document.getElementById("friendModalTitle");
+      if (idx >= 0) {
+        const f = state.friends[idx];
+        title.textContent = "친구 정보 수정";
+        document.getElementById("fmId").value = f.id;
+        document.getElementById("fmId").disabled = (f.id === "uploader_kim");
+        document.getElementById("fmName").value = f.name;
+        document.getElementById("fmEmoji").value = f.emoji;
+        document.getElementById("fmDefault").value = f.defaultConsent || "ask";
+      } else {
+        title.textContent = "새 친구 추가";
+        document.getElementById("fmId").value = "";
+        document.getElementById("fmId").disabled = false;
+        document.getElementById("fmName").value = "";
+        document.getElementById("fmEmoji").value = "😊";
+        document.getElementById("fmDefault").value = "ask";
+      }
+      modal.style.display = "flex";
+    };
+
+    window.closeFriendModal = function() {
+      document.getElementById("friendModal").style.display = "none";
+    };
+
+    window.saveFriendForm = function() {
+      const id = document.getElementById("fmId").value.trim().replace(/^@/, "");
+      const name = document.getElementById("fmName").value.trim();
+      const emoji = document.getElementById("fmEmoji").value.trim() || "😊";
+      const defaultConsent = document.getElementById("fmDefault").value;
+
+      if (!id || !name) {
+        alert("아이디와 이름을 입력해 주세요.");
+        return;
+      }
+      if (editingFriendIndex >= 0) {
+        state.friends[editingFriendIndex] = { ...state.friends[editingFriendIndex], id, name, emoji, defaultConsent };
+      } else {
+        if (state.friends.some(f => f.id === id)) {
+          alert("이미 존재하는 아이디입니다.");
+          return;
+        }
+        state.friends.push({ id, name, emoji, color: "#f5f5f5", defaultConsent });
+      }
+      saveFriends();
+      broadcastFriendsList();
+      closeFriendModal();
+      render();
+    };
+
+    window.deleteFriend = function(idx) {
+      if (state.friends[idx].id === "uploader_kim") {
+        alert("업로더 본인 계정은 삭제할 수 없습니다.");
+        return;
+      }
+      if (!confirm("이 친구 계정을 삭제할까요?")) return;
+      state.friends.splice(idx, 1);
+      saveFriends();
+      broadcastFriendsList();
+      render();
+    };
+
+    window.resetFriendsDefault = function() {
+      if (!confirm("친구 목록을 초기 예시 데이터로 되돌릴까요?")) return;
+      state.friends = JSON.parse(JSON.stringify(DEFAULT_FRIENDS));
+      saveFriends();
+      broadcastFriendsList();
+      render();
+    };
+
+    /**
+     * ============================================================================
+     * UI 렌더링 (인스타그램 스타일 컴포넌트)
+     * ============================================================================
+     */
+    function svgIcon(name) {
+      const icons = {
+        close: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+        back: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>`,
+        camera: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>`,
+        trash: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>`,
+        plus: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`,
+        dm: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>`,
+        users: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+        post: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>`,
+        user: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+        download: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`
+      };
+      return icons[name] || "";
+    }
+
+    function buildFaceBoxesHTML() {
+      return state.faces.map(f => {
+        const left = (f.box.x * 100).toFixed(2) + "%";
+        const top = (f.box.y * 100).toFixed(2) + "%";
+        const width = (f.box.w * 100).toFixed(2) + "%";
+        const height = (f.box.h * 100).toFixed(2) + "%";
+        const isSelected = state.selectedFaceId === f.faceId;
+        const tagLabel = f.taggedId ? `@${f.taggedId}` : "누구인가요?";
+
+        return `
+          <div class="face-box ${isSelected ? "selected" : ""}" data-fid="${f.faceId}"
+               style="left:${left}; top:${top}; width:${width}; height:${height};">
+            ${state.step === 2 ? `
+              <button class="face-del-btn" onclick="deleteFaceBox(event, '${f.faceId}')" title="삭제">${svgIcon("trash")}</button>
+              <div class="face-resize-handle" title="크기 조절"></div>
+            ` : ""}
+            <div class="insta-tag-bubble ${f.taggedId ? "" : "untagged"}" onclick="selectFaceForTag('${f.faceId}')">
+              ${tagLabel}
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderUploaderPostFlow() {
+      const stepTitles = {
+        1: "새 게시물",
+        2: "사람 태그하기",
+        3: "공유",
+        4: "게시 상태"
+      };
+
+      const leftBtn = state.step === 1
+        ? `<button class="btn-icon" onclick="resetPostFlow()">${svgIcon("close")}</button>`
+        : `<button class="btn-icon" onclick="goStep(${state.step - 1})">${svgIcon("back")}</button>`;
+
+      let rightBtn = "";
+      if (state.step === 1) {
+        rightBtn = `<button class="btn-text" ${!state.imageDataUrl || state.detecting ? "disabled" : ""} onclick="goStep(2)">다음</button>`;
+      } else if (state.step === 2) {
+        rightBtn = `<button class="btn-text" onclick="goStep(3)">다음</button>`;
+      } else {
+        rightBtn = `<span style="width:32px;"></span>`;
+      }
+
+      let bodyHTML = `
+        <div class="topbar">
+          ${leftBtn}
+          <div class="topbar-title">${stepTitles[state.step]}</div>
+          ${rightBtn}
+        </div>
+      `;
+
+      // 단계 1: 사진 선택 & QR 코드 방 안내
+      if (state.step === 1) {
+        bodyHTML += `
+          <div class="room-card">
+            <div class="room-info">
+              <h4>친구 접속 방 코드</h4>
+              <div class="room-code-text">${state.roomCode || "----"}</div>
+              <div class="room-sub">QR 스캔 또는 코드 입력 · 접속자 ${Object.keys(state.onlineFriends).length}명</div>
+            </div>
+            <div id="qrcode"></div>
+          </div>
+
+          <div class="stage-container">
+            ${state.detecting ? `
+              <div class="loading-overlay">
+                <div class="spinner"></div>
+                <span>얼굴 찾는 중…</span>
+              </div>
+            ` : ""}
+            ${state.imageDataUrl ? `
+              <div class="photo-wrapper">
+                <img src="${state.imageDataUrl}" alt="업로드 미리보기" />
+              </div>
+            ` : `
+              <div style="text-align:center; padding:20px; color:var(--sub-text);">
+                <div style="margin-bottom:8px;">${svgIcon("camera")}</div>
+                <div style="font-size:14px; font-weight:600; color:var(--text);">단체 사진을 선택하거나 촬영하세요</div>
+                <div style="font-size:12px; margin-top:4px;">AI가 얼굴 위치를 자동으로 찾아줍니다</div>
+              </div>
+            `}
+          </div>
+
+          ${state.detectMsg ? `<div class="alert-box">${state.detectMsg}</div>` : ""}
+
+          <div class="section-pad" style="display:flex; flex-direction:column; gap:10px;">
+            <label class="btn-primary" style="cursor:pointer;">
+              ${svgIcon("camera")}
+              <span>${state.imageDataUrl ? "다른 사진 선택 / 촬영" : "사진 선택 또는 촬영"}</span>
+              <input type="file" accept="image/*" style="display:none;" onchange="handlePhotoSelect(event)" />
+            </label>
+            ${state.imageDataUrl ? `
+              <div style="text-align:center; font-size:13px; color:var(--sub-text);">
+                감지된 얼굴: <b>${state.faces.length}명</b> (다음 단계에서 수정/추가 가능)
+              </div>
+            ` : ""}
+          </div>
+        `;
+      }
+
+      // 단계 2: 사람 태그하기 (얼굴 박스 + 인스타 계정 검색창 + 수동 추가)
+      if (state.step === 2) {
+        const alreadyTagged = new Set(state.faces.map(f => f.taggedId).filter(Boolean));
+        const filteredFriends = state.friends.filter(f =>
+          f.id.toLowerCase().includes(state.tagSearchQuery.toLowerCase()) ||
+          f.name.toLowerCase().includes(state.tagSearchQuery.toLowerCase())
+        );
+
+        bodyHTML += `
+          <div class="stage-container">
+            <div id="photoWrapper" class="photo-wrapper">
+              <img src="${state.imageDataUrl}" alt="태그 대상 사진" />
+              <div id="faceBoxesLayer">${buildFaceBoxesHTML()}</div>
+            </div>
+          </div>
+
+          ${state.detectMsg ? `<div class="alert-box">${state.detectMsg}</div>` : ""}
+
+          <div class="section-pad" style="padding-bottom:6px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <button class="btn-secondary ${state.manualDrawMode ? "active" : ""}" onclick="toggleManualDraw()">
+              ${svgIcon("plus")}
+              <span>${state.manualDrawMode ? "사진 위를 드래그하세요..." : "얼굴 직접 추가"}</span>
+            </button>
+            <span style="font-size:12px; color:var(--sub-text);">박스 탭하여 계정 태그</span>
+          </div>
+
+          ${state.selectedFaceId ? `
+            <div class="tag-picker">
+              <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:var(--sub-bg); border-bottom:1px solid var(--border);">
+                <span style="font-size:12px; font-weight:700;">계정 검색 및 태그</span>
+                <button class="btn-text" style="font-size:12px; color:var(--red); padding:0;" onclick="clearFaceTag()">태그 해제</button>
+              </div>
+              <input class="tag-search-input" placeholder="아이디 또는 이름 검색..."
+                     value="${state.tagSearchQuery}" oninput="updateTagSearch(this.value)" />
+              <div style="max-height:190px; overflow-y:auto;">
+                ${filteredFriends.map(f => {
+                  const isUsed = alreadyTagged.has(f.id);
+                  const isOnline = !!state.onlineFriends[f.id];
+                  return `
+                    <div class="friend-row ${isUsed ? "disabled" : ""}" onclick="assignTagToFace('${f.id}')">
+                      <div class="friend-meta">
+                        <div class="avatar-ring" style="width:34px; height:34px;">
+                          <div class="avatar-inner" style="font-size:15px;">${f.emoji}</div>
+                        </div>
+                        <div>
+                          <div class="friend-id">
+                            @${f.id}
+                            ${isOnline ? `<span class="dot online" title="접속 중"></span>` : ""}
+                          </div>
+                          <div class="friend-name">${f.name} ${isUsed ? "(이미 태그됨)" : ""}</div>
+                        </div>
+                      </div>
+                      <span style="font-size:11px; color:var(--sub-text);">
+                        ${f.defaultConsent === "agree" ? "⚡자동동의" : f.defaultConsent === "reject" ? "⚡자동거부" : ""}
+                      </span>
+                    </div>
+                  `;
+                }).join("")}
+              </div>
+            </div>
+          ` : `
+            <div style="padding:12px 14px; font-size:13px; color:var(--sub-text); text-align:center;">
+              인식된 얼굴 박스를 누르면 친구 계정을 태그할 수 있습니다.
+            </div>
+          `}
+        `;
+      }
+
+      // 단계 3: 공유 (문구 입력 + 태그된 목록 + 동의 요청 보내기)
+      if (state.step === 3) {
+        const taggedFaces = state.faces.filter(f => f.taggedId);
+        const untaggedCount = state.faces.length - taggedFaces.length;
+
+        bodyHTML += `
+          <div class="share-header">
+            <img src="${state.imageDataUrl}" class="share-thumb" alt="썸네일" />
+            <textarea class="share-caption" placeholder="문구 입력..."
+                      oninput="state.caption = this.value">${state.caption}</textarea>
+          </div>
+
+          <div class="section-pad">
+            <div style="font-size:13px; font-weight:700; margin-bottom:8px;">
+              태그된 사람 (${taggedFaces.length}명)
+            </div>
+            ${taggedFaces.length === 0 ? `
+              <div style="font-size:13px; color:var(--sub-text); padding:10px 0;">
+                태그된 사람이 없습니다. 모든 얼굴이 모자이크 처리됩니다.
+              </div>
+            ` : taggedFaces.map(f => {
+              const friend = state.friends.find(fr => fr.id === f.taggedId) || { id: f.taggedId, name: f.taggedId, emoji: "👤" };
+              return `
+                <div class="friend-row" style="cursor:default; padding-left:0; padding-right:0;">
+                  <div class="friend-meta">
+                    <div class="avatar-ring" style="width:34px; height:34px;">
+                      <div class="avatar-inner" style="font-size:15px;">${friend.emoji}</div>
+                    </div>
+                    <div>
+                      <div class="friend-id">@${friend.id}</div>
+                      <div class="friend-name">${friend.name}</div>
+                    </div>
+                  </div>
+                  <span style="font-size:12px; color:var(--sub-text);">
+                    ${friend.id === "uploader_kim" ? "본인 자동 동의" : "DM 요청 대상"}
+                  </span>
+                </div>
+              `;
+            }).join("")}
+
+            ${untaggedCount > 0 ? `
+              <div style="font-size:12px; color:var(--sub-text); margin-top:10px;">
+                * 태그되지 않은 얼굴 ${untaggedCount}명은 개인정보 보호를 위해 자동 모자이크됩니다.
+              </div>
+            ` : ""}
+
+            <div style="margin-top:18px;">
+              <button class="btn-primary" onclick="sendConsentRequests()">
+                동의 요청 보내기(DM)
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      // 단계 4: 게시 상태 & 실시간 응답 현황 & 최종 사진 생성
+      if (state.step === 4) {
+        const pendingCount = state.faces.filter(f => f.taggedId && f.status === "pending").length;
+        const allResponded = pendingCount === 0;
+
+        bodyHTML += `
+          <div class="section-pad">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+              <span style="font-size:14px; font-weight:700;">얼굴별 공개 동의 현황</span>
+              ${!allResponded && CONFIG.TIMEOUT_SEC > 0 ? `
+                <span style="font-size:12px; font-weight:700; color:var(--orange);">남은 시간 ${state.remainingSec}초</span>
+              ` : ""}
+            </div>
+
+            <div style="border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-bottom:14px;">
+              ${state.faces.length === 0 ? `
+                <div style="padding:14px; text-align:center; font-size:13px; color:var(--sub-text);">감지된 얼굴이 없습니다.</div>
+              ` : state.faces.map((f, idx) => {
+                const label = f.taggedId ? `@${f.taggedId}` : `미태그 얼굴 #${idx + 1}`;
+                let chipClass = f.status;
+                let chipText = "미태그 (모자이크)";
+                if (f.status === "pending") chipText = "응답 대기 중";
+                if (f.status === "agree") chipText = (f.auto ? "⚡ " : "") + "동의 완료";
+                if (f.status === "reject") chipText = (f.auto ? "⚡ " : "") + "거부됨 (모자이크)";
+
+                return `
+                  <div class="friend-row" style="cursor:default;">
+                    <span style="font-size:14px; font-weight:600;">${label}</span>
+                    <span class="chip ${chipClass}">${chipText}</span>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+
+            <button class="btn-primary" ${!allResponded ? "disabled" : ""} onclick="generateFinalPhoto()">
+              ${allResponded ? "최종 사진 만들기" : `동의 응답 대기 중 (${pendingCount}명 남음)`}
+            </button>
+
+            ${state.finalImageDataUrl ? `
+              <div style="margin-top:16px; border-top:1px solid var(--border); padding-top:16px;">
+                <div style="font-size:14px; font-weight:700; margin-bottom:8px;">최종 합성 결과</div>
+                <img src="${state.finalImageDataUrl}" style="width:100%; border-radius:12px; border:1px solid var(--border);" alt="최종 사진" />
+                <div style="font-size:13px; margin-top:8px; color:var(--text);">${state.caption}</div>
+                <button class="btn-primary" style="margin-top:10px; background:#262626;"
+                        onclick="downloadImage(state.finalImageDataUrl, 'final_consent_photo.jpg')">
+                  ${svgIcon("download")}
+                  <span>저장</span>
+                </button>
+                <div class="server-notice">사진은 서버에 저장되지 않아요</div>
+              </div>
+            ` : ""}
+          </div>
+        `;
+      }
+
+      return bodyHTML;
+    }
+
+    function renderUploaderFriendsManager() {
+      return `
+        <div class="topbar">
+          <span style="width:40px;"></span>
+          <div class="topbar-title">친구 관리</div>
+          <button class="btn-text" style="font-size:13px; color:var(--sub-text);" onclick="resetFriendsDefault()">초기화</button>
+        </div>
+
+        <div class="section-pad">
+          <button class="btn-primary" style="margin-bottom:12px;" onclick="openFriendModal(-1)">
+            ${svgIcon("plus")}
+            <span>새 친구 계정 추가</span>
+          </button>
+
+          <div style="border:1px solid var(--border); border-radius:12px; overflow:hidden;">
+            ${state.friends.map((f, idx) => {
+              const isOnline = !!state.onlineFriends[f.id];
+              const prefText = f.defaultConsent === "agree" ? "항상 동의" : f.defaultConsent === "reject" ? "항상 거부" : "매번 물어보기";
+              return `
+                <div class="friend-row" style="cursor:default;">
+                  <div class="friend-meta">
+                    <div class="avatar-ring">
+                      <div class="avatar-inner">${f.emoji}</div>
+                    </div>
+                    <div>
+                      <div class="friend-id">
+                        @${f.id}
+                        ${isOnline ? `<span class="dot online" title="접속 중"></span>` : ""}
+                      </div>
+                      <div class="friend-name">${f.name} · ${prefText}</div>
+                    </div>
+                  </div>
+                  <div style="display:flex; gap:6px;">
+                    <button class="btn-secondary" style="padding:5px 9px; font-size:12px;" onclick="openFriendModal(${idx})">수정</button>
+                    ${f.id !== "uploader_kim" ? `
+                      <button class="btn-secondary" style="padding:5px 9px; font-size:12px; color:var(--red);" onclick="deleteFriend(${idx})">삭제</button>
+                    ` : ""}
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderFriendScreen(isDemo = false) {
+      const currentFriendId = isDemo ? state.demoViewAs : state.myFriendId;
+
+      // 1) 계정 선택 전 화면 (실제 친구 기기에서 접속 시)
+      if (!isDemo && !currentFriendId) {
+        return `
+          <div class="topbar">
+            <span style="width:24px;"></span>
+            <div class="topbar-title">친구 계정 접속</div>
+            <span style="width:24px;"></span>
+          </div>
+
+          <div class="section-pad">
+            <div style="background:var(--sub-bg); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:14px;">
+              <div style="font-size:12px; font-weight:700; margin-bottom:6px;">방 코드 입력 연결</div>
+              <div style="display:flex; gap:8px;">
+                <input id="manualRoomInput" class="input-field" style="margin:0; text-transform:uppercase; font-weight:700; letter-spacing:2px;"
+                       maxlength="4" placeholder="4자리 코드" value="${state.roomCode}" />
+                <button class="btn-primary" style="width:90px;" onclick="connectToHost(document.getElementById('manualRoomInput').value)">접속</button>
+              </div>
+            </div>
+
+            <div style="font-size:14px; font-weight:700; margin-bottom:8px;">내 계정 선택</div>
+            <div style="border:1px solid var(--border); border-radius:12px; overflow:hidden;">
+              ${state.friends.filter(f => f.id !== "uploader_kim").map(f => `
+                <div class="friend-row" onclick="selectGuestAccount('${f.id}')">
+                  <div class="friend-meta">
+                    <div class="avatar-ring">
+                      <div class="avatar-inner">${f.emoji}</div>
+                    </div>
+                    <div>
+                      <div class="friend-id">@${f.id}</div>
+                      <div class="friend-name">${f.name}</div>
+                    </div>
+                  </div>
+                  <span style="color:var(--blue); font-size:13px; font-weight:600;">선택</span>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      }
+
+      const me = state.friends.find(f => f.id === currentFriendId) || { id: currentFriendId, name: currentFriendId, emoji: "👤", defaultConsent: "ask" };
+      const uploader = getUploaderAccount();
+      const myPref = localStorage.getItem("fcs_pref_" + me.id) || me.defaultConsent || "ask";
+
+      const requests = isDemo ? (window._demoDMs?.[me.id] || []) : state.dmRequests;
+      const finals = isDemo ? (window._demoFinals?.[me.id] || []) : state.dmFinalPhotos;
+
+      // 친구 설정 탭 (실제 친구 모드에서 하단 탭 전환 시)
+      if (!isDemo && state.friendTab === "settings") {
+        return `
+          <div class="topbar">
+            <span style="width:24px;"></span>
+            <div class="topbar-title">내 프로필 및 자동 응답</div>
+            <span style="width:24px;"></span>
+          </div>
+          <div class="section-pad">
+            <div style="display:flex; align-items:center; gap:12px; margin-bottom:18px;">
+              <div class="avatar-ring" style="width:54px; height:54px;">
+                <div class="avatar-inner" style="font-size:24px;">${me.emoji}</div>
+              </div>
+              <div>
+                <div style="font-size:16px; font-weight:700;">@${me.id}</div>
+                <div style="font-size:13px; color:var(--sub-text);">${me.name}</div>
+              </div>
+            </div>
+
+            <div style="font-size:13px; font-weight:700; margin-bottom:4px;">얼굴 공개 자동 응답 설정</div>
+            <div class="segment-control">
+              <button class="segment-btn ${myPref === "ask" ? "active" : ""}" onclick="setFriendConsentPref('${me.id}', 'ask', false)">매번 물어보기</button>
+              <button class="segment-btn ${myPref === "agree" ? "active" : ""}" onclick="setFriendConsentPref('${me.id}', 'agree', false)">항상 동의</button>
+              <button class="segment-btn ${myPref === "reject" ? "active" : ""}" onclick="setFriendConsentPref('${me.id}', 'reject', false)">항상 거부</button>
+            </div>
+
+            <button class="btn-secondary" style="width:100%; margin-top:20px;" onclick="state.myFriendId=null; render();">
+              다른 계정으로 전환
+            </button>
+          </div>
+        `;
+      }
+
+      // DM 대화방 화면
+      return `
+        <div class="topbar">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <div class="avatar-ring" style="width:32px; height:32px;">
+              <div class="avatar-inner" style="font-size:15px;">${uploader.emoji}</div>
+            </div>
+            <div>
+              <div style="font-size:14px; font-weight:700;">@${uploader.id}</div>
+              <div style="font-size:11px; color:var(--sub-text);">내 계정: @${me.id}</div>
+            </div>
+          </div>
+          <span style="font-size:11px; color:var(--sub-text);">DM</span>
+        </div>
+
+        <!-- 빠른 3단 자동 응답 토글 바 -->
+        <div style="padding:8px 14px; border-bottom:1px solid var(--border); background:var(--sub-bg);">
+          <div style="font-size:11px; font-weight:600; color:var(--sub-text);">자동 응답 설정 (즉시 반영)</div>
+          <div class="segment-control">
+            <button class="segment-btn ${myPref === "ask" ? "active" : ""}" onclick="setFriendConsentPref('${me.id}', 'ask', ${isDemo})">매번 물어보기</button>
+            <button class="segment-btn ${myPref === "agree" ? "active" : ""}" onclick="setFriendConsentPref('${me.id}', 'agree', ${isDemo})">항상 동의</button>
+            <button class="segment-btn ${myPref === "reject" ? "active" : ""}" onclick="setFriendConsentPref('${me.id}', 'reject', ${isDemo})">항상 거부</button>
+          </div>
+        </div>
+
+        <div class="dm-thread">
+          ${requests.length === 0 && finals.length === 0 ? `
+            <div style="text-align:center; color:var(--sub-text); font-size:13px; margin-top:40px;">
+              아직 도착한 동의 요청 메시지가 없습니다.
+            </div>
+          ` : ""}
+
+          ${requests.map(req => `
+            <div class="dm-msg-group">
+              <div class="avatar-ring" style="width:28px; height:28px;">
+                <div class="avatar-inner" style="font-size:13px;">${uploader.emoji}</div>
+              </div>
+              <div class="dm-bubble">
+                <div>${req.message}</div>
+                ${req.cropUrl ? `<img src="${req.cropUrl}" class="dm-crop-preview" alt="내 얼굴 영역" />` : ""}
+                ${req.status === "pending" ? `
+                  <div class="dm-actions">
+                    <button class="dm-btn-agree" onclick="respondToConsent('${req.requestId}', '${req.faceId}', 'agree', ${isDemo})">동의</button>
+                    <button class="dm-btn-reject" onclick="respondToConsent('${req.requestId}', '${req.faceId}', 'reject', ${isDemo})">거부</button>
+                  </div>
+                ` : `
+                  <div style="margin-top:8px; font-size:12px; font-weight:700; color:${req.status === "agree" ? "#155724" : "#721c24"};">
+                    ${req.auto
+                      ? (req.status === "agree" ? "⚡ 자동으로 동의했어요" : "⚡ 자동으로 거부했어요")
+                      : (req.status === "agree" ? "✅ 동의함" : "🚫 거부함")}
+                  </div>
+                `}
+              </div>
+            </div>
+          `).join("")}
+
+          ${finals.map(fin => `
+            <div class="dm-msg-group">
+              <div class="avatar-ring" style="width:28px; height:28px;">
+                <div class="avatar-inner" style="font-size:13px;">${uploader.emoji}</div>
+              </div>
+              <div class="dm-bubble">
+                <div style="font-weight:700;">최종 사진이 도착했어요</div>
+                <img src="${fin.imageUrl}" class="dm-final-img" alt="최종 사진" />
+                <button class="btn-primary" style="margin-top:8px; padding:8px; font-size:13px; background:#262626;"
+                        onclick="downloadImage('${fin.imageUrl}', 'shared_photo.jpg')">
+                  ${svgIcon("download")}
+                  <span>저장</span>
+                </button>
+                <div class="server-notice" style="font-size:11px; padding:6px;">사진은 서버에 저장되지 않아요</div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    function renderBottomNav() {
+      const nav = document.getElementById("bottomNav");
+      if (state.role === "uploader" && (!state.demoMode || state.demoViewAs === "uploader")) {
+        nav.style.display = "flex";
+        nav.innerHTML = `
+          <button class="nav-item ${state.uploaderTab === "post" ? "active" : ""}" onclick="state.uploaderTab='post'; render();">
+            ${svgIcon("post")}
+            <span>새 게시물</span>
+          </button>
+          <button class="nav-item ${state.uploaderTab === "friends" ? "active" : ""}" onclick="state.uploaderTab='friends'; render();">
+            ${svgIcon("users")}
+            <span>친구 관리</span>
+          </button>
+        `;
+      } else if (state.role === "friend" && state.myFriendId) {
+        nav.style.display = "flex";
+        nav.innerHTML = `
+          <button class="nav-item ${state.friendTab === "dm" ? "active" : ""}" onclick="state.friendTab='dm'; state.unreadCount=0; render();">
+            ${svgIcon("dm")}
+            <span>DM</span>
+            ${state.unreadCount > 0 ? `<span class="badge-red">${state.unreadCount}</span>` : ""}
+          </button>
+          <button class="nav-item ${state.friendTab === "settings" ? "active" : ""}" onclick="state.friendTab='settings'; render();">
+            ${svgIcon("user")}
+            <span>설정</span>
+          </button>
+        `;
+      } else {
+        nav.style.display = "none";
+      }
+    }
+
+    window.goStep = function(s) {
+      state.step = s;
+      state.selectedFaceId = null;
+      state.manualDrawMode = false;
+      render();
+    };
+
+    window.resetPostFlow = function() {
+      state.step = 1;
+      state.imageDataUrl = null;
+      state.faces = [];
+      state.finalImageDataUrl = null;
+      state.detectMsg = "";
+      render();
+    };
+
+    window.updateTagSearch = function(val) {
+      state.tagSearchQuery = val;
+      render();
+      const input = document.querySelector(".tag-search-input");
+      if (input) { input.focus(); input.setSelectionRange(val.length, val.length); }
+    };
+
+    function render() {
+      // 시연 모드 토글은 업로더 화면에서만 표시
+      const demoToggleWrap = document.getElementById("demoToggleWrap");
+      demoToggleWrap.style.display = state.role === "uploader" ? "inline-flex" : "none";
+      document.getElementById("demoSwitch").className = "switch" + (state.demoMode ? " on" : "");
+
+      // 시연 모드 상단 계정 전환 바
+      const demoBar = document.getElementById("demoAccountBar");
+      if (state.role === "uploader" && state.demoMode) {
+        demoBar.style.display = "flex";
+        const otherFriends = state.friends.filter(f => f.id !== "uploader_kim");
+        demoBar.innerHTML = `
+          <button class="demo-chip ${state.demoViewAs === "uploader" ? "active" : ""}" onclick="switchDemoPersona('uploader')">
+            📤 업로더 화면
+          </button>
+          ${otherFriends.map(f => `
+            <button class="demo-chip ${state.demoViewAs === f.id ? "active" : ""}" onclick="switchDemoPersona('${f.id}')">
+              ${f.emoji} @${f.id}
+            </button>
+          `).join("")}
+        `;
+      } else {
+        demoBar.style.display = "none";
+      }
+
+      const main = document.getElementById("mainView");
+      if (state.role === "uploader") {
+        if (state.demoMode && state.demoViewAs !== "uploader") {
+          main.innerHTML = renderFriendScreen(true);
+        } else if (state.uploaderTab === "friends") {
+          main.innerHTML = renderUploaderFriendsManager();
+        } else {
+          main.innerHTML = renderUploaderPostFlow();
+        }
+      } else {
+        main.innerHTML = renderFriendScreen(false);
+      }
+
+      renderBottomNav();
+
+      // QR 코드 렌더링 (단계 1일 때)
+      const qrEl = document.getElementById("qrcode");
+      if (qrEl && state.roomCode) {
+        qrEl.innerHTML = "";
+        const baseUrl = window.location.origin + window.location.pathname;
+        const joinUrl = `${baseUrl}?role=friend&room=${state.roomCode}`;
+        new QRCode(qrEl, { text: joinUrl, width: 68, height: 68, correctLevel: QRCode.CorrectLevel.M });
+      }
+
+      bindPhotoInteractions();
+    }
+
+    /**
+     * ============================================================================
+     * 앱 시작점
+     * ============================================================================
+     */
+    loadFriends();
+    if (state.role === "uploader") {
+      initHostPeer();
+    } else {
+      updateConnUI("disconnected", "방 코드 연결 대기");
+      if (state.roomCode) {
+        connectToHost(state.roomCode);
+      }
+    }
+    render();
+  </script>
+</body>
+</html>
